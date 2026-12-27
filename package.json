@@ -1,0 +1,34 @@
+{
+  "name": "rpg-vault-hub",
+  "version": "0.1.0",
+  "description": "Markdown-first interactive campaign book and tabletop RPG hub for Obsidian",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs --watch",
+    "build": "node esbuild.config.mjs --prod",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/_loader.mjs --test tests/*.test.mjs"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "rpg",
+    "ttrpg",
+    "dnd",
+    "campaign",
+    "worldbuilding"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "esbuild": "^0.24.2",
+    "obsidian": "^1.8.0",
+    "typescript": "^5.7.2"
+  }
+}
