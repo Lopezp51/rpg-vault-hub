@@ -1,0 +1,60 @@
+import React, { createContext, useContext } from "react";
+import type { App } from "obsidian";
+import type {
+  AnyEntityRecord,
+  EntityType,
+  HubSettings,
+  VaultIndex,
+} from "../data/types";
+import type { ResolvedLanguage, TranslationKey } from "../i18n/index";
+
+export interface HubPluginApi {
+  settings: HubSettings;
+  index: VaultIndex;
+  refreshIndex: () => Promise<VaultIndex>;
+  saveSettings: (patch: Partial<HubSettings>) => Promise<void>;
+  openSettingsTab: () => void;
+  generateDemo: () => Promise<number>;
+  removeDemo: () => Promise<number>;
+  setupTabletopLayout: () => Promise<void>;
+  activateHubView: (action?: "create" | "notebooklm") => Promise<void>;
+  activateCharacterPane: (pcPath?: string) => Promise<void>;
+  activateQuickActionsPane: () => Promise<void>;
+  openCreateEntityModal: (defaultType?: EntityType, campaignSlug?: string) => void;
+  openImageOrganizerModal: (campaignSlug?: string) => void;
+  openNotebookLmModal: (campaignSlug?: string) => void;
+}
+
+export interface HubContextValue {
+  app: App;
+  plugin: HubPluginApi;
+  index: VaultIndex;
+  settings: HubSettings;
+  lang: ResolvedLanguage;
+  isDark: boolean;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  refresh: () => Promise<void>;
+  openNote: (path: string) => Promise<void>;
+  updateSettings: (patch: Partial<HubSettings>) => Promise<void>;
+  resolveImageSrc: (imageRef: string | undefined, sourcePath: string) => string | undefined;
+  openEntity: (entity: AnyEntityRecord) => void;
+  openEntityByPath: (path: string) => boolean;
+  openEntityByName: (name: string, campaignSlug?: string) => boolean;
+}
+
+const HubContext = createContext<HubContextValue | null>(null);
+
+export const HubProvider: React.FC<{
+  value: HubContextValue;
+  children: React.ReactNode;
+}> = ({ value, children }) => {
+  return <HubContext.Provider value={value}>{children}</HubContext.Provider>;
+};
+
+export function useHub(): HubContextValue {
+  const ctx = useContext(HubContext);
+  if (!ctx) {
+    throw new Error("useHub must be used within a HubProvider");
+  }
+  return ctx;
+}
