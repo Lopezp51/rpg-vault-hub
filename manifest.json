@@ -1,0 +1,10 @@
+{
+  "id": "rpg-vault-hub",
+  "name": "RPG Vault Hub",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.0",
+  "description": "Hub editorial Markdown-first para campanhas de RPG de mesa, livro interativo, enciclopédia com backlinks automáticos e exportação NotebookLM. / Markdown-first tabletop RPG campaign book, encyclopedia with automatic backlinks, and NotebookLM export hub.",
+  "author": "Lopezp51",
+  "authorUrl": "https://github.com/Lopezp51",
+  "isDesktopOnly": false
+}
