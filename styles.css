@@ -8346,11 +8346,24 @@
   align-items: start;
   justify-content: flex-start;
   width: 100%;
+  animation: rvh-shelf-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rvh-shelf-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .rvh-shelf-book-card {
   --rvh-grimoire-cover: #6b3a1e;
   --rvh-g-metal: #dfba67;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -8624,10 +8637,74 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
+.rvh-root button.rvh-shelf-customize-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 8;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border);
+  background: color-mix(in srgb, var(--rvh-surface) 88%, transparent);
+  color: var(--rvh-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity 160ms ease, transform 160ms ease, border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.rvh-shelf-book-card:hover button.rvh-shelf-customize-btn,
+.rvh-shelf-book-card:focus-within button.rvh-shelf-customize-btn {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.rvh-root button.rvh-shelf-customize-btn:hover {
+  border-color: var(--rvh-accent);
+  color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+}
+
 .rvh-shelf-plinth {
   width: 100%;
   padding-top: 8px;
   border-top: 1px solid var(--rvh-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rvh-shelf-plinth--minimal {
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding-top: 10px;
+}
+
+.rvh-shelf-plinth-title {
+  font-family: var(--rvh-font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--rvh-heading);
+  text-align: center;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.rvh-shelf-plinth-sub {
+  font-size: 0.76rem;
+  color: var(--rvh-muted);
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .rvh-shelf-plinth-meta {
@@ -9496,13 +9573,21 @@
   border-radius: 0 12px 12px 0;
 }
 
-/* Smooth glide & zoom from center closed cover -> full open spread (and reverse on close) */
+/* Smooth glide & zoom from center closed cover -> full open spread (and reverse dissolve back to shelf) */
+.rvh-grimoire-open-stage--opening {
+  animation: rvh-stage-open-fade 1050ms ease both;
+}
+
+.rvh-grimoire-open-stage--closing {
+  animation: rvh-stage-close-fade 840ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
 .rvh-grimoire-board--cover-opening {
   animation: rvh-board-glide-open 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .rvh-grimoire-board--cover-closing {
-  animation: rvh-board-glide-close 760ms cubic-bezier(0.25, 0.08, 0.25, 1) both;
+  animation: rvh-board-glide-close 840ms cubic-bezier(0.32, 0.04, 0.22, 1) both;
 }
 
 /* Left half leather board + left edge stack materialize only AFTER cover crosses -90deg */
@@ -9513,7 +9598,7 @@
 
 .rvh-grimoire-board--cover-closing::before,
 .rvh-grimoire-board--cover-closing > .rvh-grimoire-edge-stack--left {
-  animation: rvh-left-half-vanish 760ms ease both;
+  animation: rvh-left-half-vanish 840ms ease both;
 }
 
 /* Keep ONLY the static left leaf invisible while the swinging cover's back face carries the real page */
@@ -9544,7 +9629,7 @@
 }
 
 .rvh-grimoire-board--cover-closing .rvh-grimoire-gutter {
-  animation: rvh-gutter-fade-out 760ms ease both;
+  animation: rvh-gutter-fade-out 840ms ease both;
 }
 
 /* Single-page fallback gentle scale settle */
@@ -9598,7 +9683,7 @@
 }
 
 .rvh-grimoire-cover-shadow--closing {
-  animation: rvh-cover-shadow-close 760ms cubic-bezier(0.42, 0.0, 0.24, 1) forwards;
+  animation: rvh-cover-shadow-close 840ms cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
 }
 
 /* Cover Swing Container: opacity MUST stay 1 at all keyframes so backface-visibility works! */
@@ -9629,7 +9714,7 @@
 }
 
 .rvh-grimoire-cover-swing--closing {
-  animation: rvh-cover-swing-close 760ms cubic-bezier(0.42, 0.0, 0.24, 1) forwards;
+  animation: rvh-cover-swing-close 840ms cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
 }
 
 .rvh-cover-swing-face {
@@ -9883,13 +9968,34 @@
   }
 }
 
+@keyframes rvh-stage-open-fade {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rvh-stage-close-fade {
+  0%,
+  74% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @keyframes rvh-cover-swing-close {
   0% {
     transform: rotateY(-180deg);
   }
-  48% {
+  38% {
     transform: rotateY(-90deg);
   }
+  74%,
   100% {
     transform: rotateY(0deg);
   }
@@ -9897,7 +10003,7 @@
 
 @keyframes rvh-board-glide-open {
   0% {
-    transform: translate(47px, -11px) scale(0.616) translateX(-25%);
+    transform: translate(47px, -11px) scale(0.56) translateX(-25%);
   }
   100% {
     transform: translate(0px, 0px) scale(1) translateX(0%);
@@ -9908,8 +10014,11 @@
   0% {
     transform: translate(0px, 0px) scale(1) translateX(0%);
   }
+  74% {
+    transform: translate(47px, -10px) scale(0.56) translateX(-25%);
+  }
   100% {
-    transform: translate(47px, -11px) scale(0.616) translateX(-25%);
+    transform: translate(47px, -24px) scale(0.46) translateX(-25%);
   }
 }
 
@@ -9971,11 +10080,12 @@
     transform: scaleX(0.04);
     transform-origin: left center;
   }
-  48% {
+  38% {
     opacity: 0.54;
     transform: scaleX(0.54);
     transform-origin: left center;
   }
+  74%,
   100% {
     opacity: 0.88;
     transform: scaleX(1);
@@ -10245,6 +10355,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .rvh-shelf-grid,
+  .rvh-grimoire-open-stage--opening,
+  .rvh-grimoire-open-stage--closing,
   .rvh-grimoire-open-stage--opening .rvh-grimoire-board,
   .rvh-grimoire-board--cover-opening,
   .rvh-grimoire-board--cover-closing,

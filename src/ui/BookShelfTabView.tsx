@@ -572,7 +572,8 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                   <IconBookOpen size={14} />
                   <span>{t("nav.modeNotebooks")}</span>
                   <span className="rvh-nav-badge">
-                    {index.pcs.length + index.campaigns.length}
+                    {index.pcs.filter((p) => p.isMine).length +
+                      index.campaigns.length}
                   </span>
                 </button>
 
@@ -708,6 +709,28 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                     kind: "book",
                     pcPath: pc.path,
                     campaignSlug: pc.campaignSlug || undefined,
+                  },
+                  { syncBook: true }
+                );
+              }}
+              onCustomizeCampaign={(camp) => {
+                navigate(
+                  {
+                    kind: "book",
+                    campaignSlug: camp.slug,
+                    pageAnchor: "grimoire:customizer",
+                  },
+                  { syncBook: true }
+                );
+                void plugin.saveSettings({ lastActiveCampaignSlug: camp.slug });
+              }}
+              onCustomizeCharacter={(pc) => {
+                navigate(
+                  {
+                    kind: "book",
+                    pcPath: pc.path,
+                    campaignSlug: pc.campaignSlug || undefined,
+                    pageAnchor: "grimoire:customizer",
                   },
                   { syncBook: true }
                 );

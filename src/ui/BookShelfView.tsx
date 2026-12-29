@@ -11,9 +11,9 @@ import { useHub } from "./HubContext";
 import {
   IconBookOpen,
   IconFeather,
+  IconPalette,
   IconPlus,
   IconShield,
-  IconSparkles,
 } from "./icons";
 
 export type NotebookShelfTab = "characters" | "campaigns";
@@ -24,6 +24,8 @@ interface BookShelfViewProps {
   onShelfTabChange?: (tab: NotebookShelfTab) => void;
   onSelectCampaign: (campaign: CampaignRecord) => void;
   onSelectCharacter?: (pc: PcRecord) => void;
+  onCustomizeCampaign?: (campaign: CampaignRecord) => void;
+  onCustomizeCharacter?: (pc: PcRecord) => void;
   onCreateCampaign: () => void;
   onCreateCharacter?: () => void;
 }
@@ -34,6 +36,8 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
   onShelfTabChange,
   onSelectCampaign,
   onSelectCharacter,
+  onCustomizeCampaign,
+  onCustomizeCharacter,
   onCreateCampaign,
   onCreateCharacter,
 }) => {
@@ -58,12 +62,11 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
   };
 
   const characterItems = useMemo(() => {
-    const sortedPcs = [...index.pcs].sort((a, b) => {
-      if (a.isMine !== b.isMine) return a.isMine ? -1 : 1;
-      return a.title.localeCompare(b.title);
-    });
+    const myPcs = index.pcs
+      .filter((pc) => pc.isMine)
+      .sort((a, b) => a.title.localeCompare(b.title));
 
-    return sortedPcs.map((pc) => {
+    return myPcs.map((pc) => {
       const config = resolveCharacterGrimoireConfig(pc);
       const coverImageUrl = resolveImageSrc(config.coverImage, pc.path);
       const linkedCampaign = index.campaigns.find(
@@ -200,7 +203,9 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
             >
               <IconShield size={13} />
               <span>{t("shelf.notebooks.tabCharacters")}</span>
-              <span className="rvh-shelf-switch-count">{index.pcs.length}</span>
+              <span className="rvh-shelf-switch-count">
+                {characterItems.length}
+              </span>
             </button>
             <button
               type="button"
@@ -298,7 +303,6 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   className={[
                     "rvh-shelf-book-card",
                     "rvh-shelf-book-card--character",
-                    pc.isMine ? "rvh-shelf-book-card--mine" : "",
                     `rvh-cover-corners--${config.cornerStyle}`,
                   ]
                     .filter(Boolean)
@@ -313,6 +317,20 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   onKeyDown={(evt) => handleCharacterKeyDown(evt, pc)}
                   aria-labelledby={titleId}
                 >
+                  {onCustomizeCharacter && (
+                    <button
+                      type="button"
+                      className="rvh-shelf-customize-btn"
+                      onClick={(evt) => {
+                        evt.stopPropagation();
+                        onCustomizeCharacter(pc);
+                      }}
+                      title={t("grimoire.customizeCover")}
+                    >
+                      <IconPalette size={13} />
+                    </button>
+                  )}
+
                   <div
                     className={
                       coverImageUrl
@@ -332,28 +350,13 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                     />
                   </div>
 
-                  <div className="rvh-shelf-plinth">
-                    <div className="rvh-shelf-plinth-meta">
-                      <span
-                        className={
-                          pc.isMine
-                            ? "rvh-shelf-plinth-role rvh-shelf-plinth-role--mine"
-                            : "rvh-shelf-plinth-role"
-                        }
-                      >
-                        {pc.isMine ? (
-                          <>
-                            <IconSparkles size={10} />
-                            <span>{t("characters.mineBadge")}</span>
-                          </>
-                        ) : (
-                          pc.player || t("entityType.pc")
-                        )}
-                      </span>
-                      <span className="rvh-shelf-plinth-cta">
-                        {t("shelf.characters.openCta")} →
-                      </span>
-                    </div>
+                  <div className="rvh-shelf-plinth rvh-shelf-plinth--minimal">
+                    <div className="rvh-shelf-plinth-title">{pc.title}</div>
+                    {(linkedCampaign?.title || pc.campaign) && (
+                      <div className="rvh-shelf-plinth-sub">
+                        {linkedCampaign?.title || pc.campaign}
+                      </div>
+                    )}
                   </div>
                 </article>
               );
@@ -439,6 +442,9 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
               </span>
             );
 
+            const hideCoverText =
+              Boolean(coverImageUrl) && config.coverImageShowText === false;
+
             return (
               <article
                 key={campaign.path}
@@ -461,6 +467,20 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                 onKeyDown={(evt) => handleCampaignKeyDown(evt, campaign)}
                 aria-labelledby={titleId}
               >
+                {onCustomizeCampaign && (
+                  <button
+                    type="button"
+                    className="rvh-shelf-customize-btn"
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      onCustomizeCampaign(campaign);
+                    }}
+                    title={t("grimoire.customizeCover")}
+                  >
+                    <IconPalette size={13} />
+                  </button>
+                )}
+
                 <div
                   className={
                     coverImageUrl
@@ -486,6 +506,9 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                 </div>
 
                 <div className="rvh-shelf-plinth">
+                  {hideCoverText && (
+                    <div className="rvh-shelf-plinth-title">{campaign.title}</div>
+                  )}
                   <div className="rvh-shelf-plinth-meta">
                     <span className="rvh-shelf-plinth-role">
                       {t(`role.${campaign.role}`)}
