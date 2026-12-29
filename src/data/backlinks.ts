@@ -253,6 +253,59 @@ export function getEntityBacklinks(
   return index.backlinksByPath[entityPath] ?? createEmptySummary();
 }
 
+export interface CollectConnectionsOptions {
+  gmViewEnabled?: boolean;
+  limit?: number;
+  excludePath?: string;
+}
+
+function normalizeConnectionPath(path: string): string {
+  return path.trim().replace(/\\/g, "/").toLowerCase();
+}
+
+/**
+ * Aggregates backlink references across all buckets (residents, subLocations,
+ * members, items, sessions, related) and strictly deduplicates by normalized
+ * entity path so no connection chip ever appears twice.
+ */
+export function collectUniqueBacklinkConnections(
+  summary: BacklinkSummary | undefined,
+  options: CollectConnectionsOptions = {}
+): EntityReference[] {
+  if (!summary) return [];
+
+  const gmViewEnabled = options.gmViewEnabled ?? true;
+  const limit = options.limit ?? 8;
+  const excludeNorm = options.excludePath
+    ? normalizeConnectionPath(options.excludePath)
+    : undefined;
+
+  const ordered: EntityReference[] = [
+    ...summary.residents,
+    ...summary.subLocations,
+    ...summary.members,
+    ...summary.items,
+    ...summary.sessions,
+    ...summary.related,
+  ];
+
+  const seenPaths = new Set<string>();
+  const unique: EntityReference[] = [];
+
+  for (const ref of ordered) {
+    if (!gmViewEnabled && ref.gmOnly) continue;
+    const normPath = normalizeConnectionPath(ref.path);
+    if (!normPath) continue;
+    if (excludeNorm && normPath === excludeNorm) continue;
+    if (seenPaths.has(normPath)) continue;
+    seenPaths.add(normPath);
+    unique.push(ref);
+    if (limit > 0 && unique.length >= limit) break;
+  }
+
+  return unique;
+}
+
 export interface LocationTreeNode {
   location: LocationRecord;
   children: LocationTreeNode[];
