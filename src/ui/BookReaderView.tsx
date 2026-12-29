@@ -4,15 +4,16 @@ import {
   extractPageImageRefs,
   extractPageMentions,
   filterGmSecrets,
-  getSessionLayerMarkdown,
+  getSessionBriefMarkdown,
   groupSessionsByAct,
   hasGmSecrets,
+  hasSessionChronicle,
   parseSessionLayers,
+  type SessionBriefMode,
 } from "../data/sessionLayers";
 import type {
   AnyEntityRecord,
   CampaignRecord,
-  SessionLayerMode,
   SessionRecord,
 } from "../data/types";
 import { useHub } from "./HubContext";
@@ -22,6 +23,7 @@ import {
   IconChevronRight,
   IconExternalLink,
   IconEyeOff,
+  IconFeather,
   IconImage,
   IconLayers,
   IconMap,
@@ -41,6 +43,9 @@ interface BookReaderViewProps {
   sessions: SessionRecord[];
   initialSessionPath?: string;
   gmViewEnabled: boolean;
+  onSelectSessionPath?: (sessionPath: string) => void;
+  onOpenInNotebook?: (sessionPath?: string) => void;
+  onReadInChronicle?: (sessionPath: string) => void;
   onOpenCreateSession: () => void;
 }
 
@@ -49,6 +54,9 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
   sessions,
   initialSessionPath,
   gmViewEnabled,
+  onSelectSessionPath,
+  onOpenInNotebook,
+  onReadInChronicle,
   onOpenCreateSession,
 }) => {
   const { index, t, openNote, resolveImageSrc } = useHub();
@@ -67,7 +75,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
   );
   const [tocCollapsed, setTocCollapsed] = useState(false);
   const [tocSearch, setTocSearch] = useState("");
-  const [layerMode, setLayerMode] = useState<SessionLayerMode>("all");
+  const [briefMode, setBriefMode] = useState<SessionBriefMode>("brief");
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [drawerPinned, setDrawerPinned] = useState(true);
   const [drawerTab, setDrawerTab] = useState<LoreDrawerTab>("cited");
@@ -117,16 +125,32 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
     [activeSession?.rawBody]
   );
 
-  // Ensure selected layer exists on the current page
+  const availableBriefModes = useMemo<SessionBriefMode[]>(() => {
+    if (!parsedLayers.hasLayers) return [];
+    const modes: SessionBriefMode[] = [];
+    if (parsedLayers.notes && parsedLayers.summary) {
+      modes.push("brief");
+    }
+    if (parsedLayers.summary) modes.push("summary");
+    if (parsedLayers.notes) modes.push("notes");
+    return modes;
+  }, [parsedLayers]);
+
+  const sessionHasFullChronicle = useMemo(
+    () => hasSessionChronicle(parsedLayers),
+    [parsedLayers]
+  );
+
+  // Ensure selected brief mode exists on the current page
   useEffect(() => {
-    if (!parsedLayers.hasLayers) {
-      if (layerMode !== "all") setLayerMode("all");
+    if (availableBriefModes.length === 0) {
+      if (briefMode !== "brief") setBriefMode("brief");
       return;
     }
-    if (!parsedLayers.availableLayers.includes(layerMode)) {
-      setLayerMode("all");
+    if (!availableBriefModes.includes(briefMode)) {
+      setBriefMode(availableBriefModes[0]);
     }
-  }, [parsedLayers, layerMode]);
+  }, [availableBriefModes, briefMode]);
 
   const pageHasSecrets = useMemo(
     () => hasGmSecrets(activeSession?.rawBody ?? ""),
@@ -135,9 +159,9 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
 
   const renderedMarkdown = useMemo(() => {
     if (!activeSession) return "";
-    const layerMd = getSessionLayerMarkdown(parsedLayers, layerMode);
-    return filterGmSecrets(layerMd, hideSecrets);
-  }, [activeSession, parsedLayers, layerMode, hideSecrets]);
+    const briefMd = getSessionBriefMarkdown(parsedLayers, briefMode);
+    return filterGmSecrets(briefMd, hideSecrets);
+  }, [activeSession, parsedLayers, briefMode, hideSecrets]);
 
   const campaignEntities = useMemo<AnyEntityRecord[]>(() => {
     const allowGm = !hideSecrets;
@@ -222,12 +246,16 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
     return index.byPath[inspectedPath] ?? null;
   }, [inspectedPath, index.byPath]);
 
-  const selectSession = useCallback((path: string) => {
-    setActiveSessionPath(path);
-    if (stageRef.current) {
-      stageRef.current.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, []);
+  const selectSession = useCallback(
+    (path: string) => {
+      setActiveSessionPath(path);
+      onSelectSessionPath?.(path);
+      if (stageRef.current) {
+        stageRef.current.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [onSelectSessionPath]
+  );
 
   const handleInspectEntity = useCallback((entity: AnyEntityRecord) => {
     setInspectedPath(entity.path);
@@ -335,16 +363,15 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
     Boolean(activeSession.playlist) ||
     Boolean(activeSession.map);
 
-  const layerLabel = (mode: SessionLayerMode): string => {
+  const briefModeLabel = (mode: SessionBriefMode): string => {
     switch (mode) {
-      case "full":
-        return t("book.layer.full");
       case "summary":
         return t("book.layer.summary");
       case "notes":
         return t("book.layer.notes");
-      case "all":
-        return t("book.layer.all");
+      case "brief":
+      default:
+        return t("book.layer.brief");
     }
   };
 
@@ -484,7 +511,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
               </button>
             )}
 
-            {parsedLayers.hasLayers && (
+            {availableBriefModes.length > 1 && (
               <div
                 className="rvh-segmented rvh-layer-switcher"
                 role="tablist"
@@ -493,20 +520,20 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                 <span className="rvh-layer-icon" aria-hidden="true">
                   <IconLayers size={13} />
                 </span>
-                {parsedLayers.availableLayers.map((mode) => (
+                {availableBriefModes.map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     role="tab"
-                    aria-selected={layerMode === mode}
+                    aria-selected={briefMode === mode}
                     className={
-                      layerMode === mode
+                      briefMode === mode
                         ? "rvh-seg-btn rvh-seg-btn--active"
                         : "rvh-seg-btn"
                     }
-                    onClick={() => setLayerMode(mode)}
+                    onClick={() => setBriefMode(mode)}
                   >
-                    {layerLabel(mode)}
+                    {briefModeLabel(mode)}
                   </button>
                 ))}
               </div>
@@ -514,6 +541,17 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
           </div>
 
           <div className="rvh-book-topbar-right">
+            {onOpenInNotebook && (
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--ghost rvh-btn--sm"
+                onClick={() => onOpenInNotebook(activeSession.path)}
+              >
+                <IconBookOpen size={13} />
+                <span>{t("book.openInNotebook")}</span>
+              </button>
+            )}
+
             <button
               type="button"
               className="rvh-btn rvh-btn--secondary rvh-btn--sm"
@@ -636,14 +674,40 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
             </div>
           )}
 
-          {/* Native MarkdownRenderer Body */}
+          {/* Native MarkdownRenderer Body (Anotações + Resumo ONLY) */}
           <div className="rvh-book-prose">
-            <MarkdownBody
-              markdown={renderedMarkdown}
-              sourcePath={activeSession.path}
-              className="rvh-book-markdown"
-              onInternalLinkClick={handleInspectByName}
-            />
+            {renderedMarkdown.trim().length > 0 ? (
+              <MarkdownBody
+                markdown={renderedMarkdown}
+                sourcePath={activeSession.path}
+                className="rvh-book-markdown"
+                onInternalLinkClick={handleInspectByName}
+              />
+            ) : (
+              <p className="rvh-muted-copy">{t("book.briefEmptyFallback")}</p>
+            )}
+
+            {sessionHasFullChronicle && onReadInChronicle && (
+              <div className="rvh-book-chronicle-cta">
+                <div className="rvh-book-chronicle-cta-copy">
+                  <span className="rvh-book-chronicle-cta-icon">
+                    <IconFeather size={16} />
+                  </span>
+                  <div>
+                    <strong>{t("nav.modeChronicle")}</strong>
+                    <p>{t("book.readFullInChronicleDesc")}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="rvh-btn rvh-btn--primary rvh-book-chronicle-cta-btn"
+                  onClick={() => onReadInChronicle(activeSession.path)}
+                >
+                  <IconFeather size={14} />
+                  <span>{t("book.readFullInChronicle")}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Editorial Footer Pagination */}

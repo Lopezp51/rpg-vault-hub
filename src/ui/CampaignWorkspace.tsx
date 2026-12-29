@@ -19,6 +19,7 @@ import {
   IconDownload,
   IconEye,
   IconEyeOff,
+  IconFeather,
   IconGem,
   IconGrid,
   IconList,
@@ -48,6 +49,8 @@ interface CampaignWorkspaceProps {
   onBackToStorefront: () => void;
   onOpenCreate: (defaultType?: EntityType) => void;
   onOpenNotebookLm: () => void;
+  onOpenInNotebook?: (sessionPath?: string) => void;
+  onOpenInChronicle?: (sessionPath?: string) => void;
   renderBookReader?: (args: {
     campaign: CampaignRecord;
     sessions: SessionRecord[];
@@ -75,6 +78,8 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
   onBackToStorefront,
   onOpenCreate,
   onOpenNotebookLm,
+  onOpenInNotebook,
+  onOpenInChronicle,
   renderBookReader,
   renderPartyView,
 }) => {
@@ -273,14 +278,22 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
   const hasAnyGmSecrets = useMemo(
     () =>
       campaign.role === "gm" ||
-      index.npcs.some((n) => n.campaignSlug === campaign.slug && n.gmOnly) ||
-      index.locations.some((l) => l.campaignSlug === campaign.slug && l.gmOnly) ||
-      index.lore.some((l) => l.campaignSlug === campaign.slug && l.gmOnly) ||
-      index.items.some((i) => i.campaignSlug === campaign.slug && i.gmOnly) ||
+      index.npcs.some(
+        (n) => n.campaignSlug === campaign.slug && (n.gmOnly || n.spoiler)
+      ) ||
+      index.locations.some(
+        (l) => l.campaignSlug === campaign.slug && (l.gmOnly || l.spoiler)
+      ) ||
+      index.lore.some(
+        (l) => l.campaignSlug === campaign.slug && (l.gmOnly || l.spoiler)
+      ) ||
+      index.items.some(
+        (i) => i.campaignSlug === campaign.slug && (i.gmOnly || i.spoiler)
+      ) ||
       index.sessions.some(
         (s) =>
           s.campaignSlug === campaign.slug &&
-          (s.gmOnly || hasGmSecrets(s.rawBody))
+          (s.gmOnly || s.spoiler || hasGmSecrets(s.rawBody))
       ),
     [index, campaign.slug, campaign.role]
   );
@@ -336,6 +349,28 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
                 <span>
                   {showGmOnly ? t("book.gmMode") : t("book.tableMode")}
                 </span>
+              </button>
+            )}
+            {onOpenInNotebook && (
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--ghost rvh-btn--sm"
+                onClick={() => onOpenInNotebook(initialSessionPath)}
+                title={t("book.openInNotebook")}
+              >
+                <IconBookOpen size={14} />
+                <span>{t("nav.modeNotebooks")}</span>
+              </button>
+            )}
+            {onOpenInChronicle && (
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--ghost rvh-btn--sm"
+                onClick={() => onOpenInChronicle(initialSessionPath)}
+                title={t("nav.modeChronicle")}
+              >
+                <IconFeather size={14} />
+                <span>{t("nav.modeChronicle")}</span>
               </button>
             )}
             <button

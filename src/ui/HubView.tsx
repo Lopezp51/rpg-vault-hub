@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { getLanguage, ItemView, type WorkspaceLeaf } from "obsidian";
 import type { HubSettings, VaultIndex } from "../data/types";
 import { HubApp } from "./HubApp";
-import type { HubPluginApi } from "./HubContext";
+import type { HubPluginApi, HubViewAction } from "./HubContext";
 
 export const HUB_VIEW_TYPE = "rpg-vault-hub-view";
 
@@ -15,7 +15,8 @@ export class HubView extends ItemView {
   private readonly host: HubViewHost;
   private root: Root | null = null;
   private unsubscribe: (() => void) | null = null;
-  private pendingAction: { kind: "create" | "notebooklm"; nonce: number } | undefined;
+  private actionSeq = 0;
+  private pendingAction: { kind: HubViewAction; nonce: number } | undefined;
 
   constructor(leaf: WorkspaceLeaf, host: HubViewHost) {
     super(leaf);
@@ -31,11 +32,12 @@ export class HubView extends ItemView {
   }
 
   getIcon(): string {
-    return "book-open";
+    return "compass";
   }
 
-  triggerAction(kind: "create" | "notebooklm"): void {
-    this.pendingAction = { kind, nonce: Date.now() };
+  triggerAction(kind: HubViewAction): void {
+    this.actionSeq += 1;
+    this.pendingAction = { kind, nonce: this.actionSeq };
     this.renderApp();
   }
 
