@@ -2,6 +2,7 @@ import {
   normalizeCombatState,
   normalizeTrackers,
 } from "./characterTrackers";
+import { normalizeGrimoireConfig } from "./grimoire";
 import type {
   AnyEntityRecord,
   CampaignRecord,
@@ -92,6 +93,11 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   "gm_only",
   "gm-only",
   "somente_mestre",
+  "spoiler",
+  "spoilers",
+  "grimoire",
+  "grimorio",
+  "grimório",
   "factions",
   "faction",
   "afiliacao",
@@ -648,6 +654,7 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
     tag.replace(/^#/, "")
   );
   const gmOnly = asBoolean(getField(fm, ["gm_only", "gm-only", "somente_mestre"]));
+  const spoiler = asBoolean(getField(fm, ["spoiler", "spoilers"]));
   const wikilinks = extractWikilinksFromText(rawBody);
   const bodyExcerpt = extractBodyExcerpt(rawBody);
   const extraFrontmatterKeys = extractExtraKeys(fm);
@@ -687,6 +694,7 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
     cover,
     gallery,
     gmOnly,
+    spoiler: spoiler || undefined,
     tags,
     mtime: input.mtime,
     bodyExcerpt,
@@ -697,6 +705,11 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
 
   switch (entityType) {
     case "campaign": {
+      const rawGrimoire = getField(fm, ["grimoire", "grimorio", "grimório"]);
+      const grimoire =
+        rawGrimoire && typeof rawGrimoire === "object" && !Array.isArray(rawGrimoire)
+          ? normalizeGrimoireConfig(rawGrimoire)
+          : undefined;
       const record: CampaignRecord = {
         ...base,
         type: "campaign",
@@ -710,6 +723,7 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
         accent: asString(getField(fm, ["accent", "cor"])),
         started: asString(getField(fm, ["started", "inicio", "início", "date", "data"])),
         folderPath: input.folder,
+        grimoire,
       };
       return record;
     }
@@ -823,6 +837,13 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
         ? normalizeCombatState(mergedCombatInput, sheetSummary, parsedLevel)
         : undefined;
       const trackers = normalizeTrackers(rawTrackers);
+      const rawGrimoire = getField(fm, ["grimoire", "grimorio", "grimório"]);
+      const grimoire =
+        rawGrimoire &&
+        typeof rawGrimoire === "object" &&
+        !Array.isArray(rawGrimoire)
+          ? normalizeGrimoireConfig(rawGrimoire)
+          : undefined;
 
       const record: PcRecord = {
         ...base,
@@ -840,6 +861,7 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
         combat,
         trackers: trackers.length > 0 ? trackers : undefined,
         satelliteNotes: [],
+        grimoire,
       };
       return record;
     }

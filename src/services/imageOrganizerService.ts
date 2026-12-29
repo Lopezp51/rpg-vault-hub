@@ -271,3 +271,61 @@ export async function importNewVaultImage(
     linkedEntityPath: params.linkToEntityPath,
   };
 }
+
+export interface ImportGrimoireCoverParams {
+  data: ArrayBuffer;
+  originalName?: string;
+  mimeType?: string;
+  kind: "character" | "campaign";
+  slug: string;
+  assetsRoot?: string;
+}
+
+export interface ImportGrimoireCoverResult {
+  newPath: string;
+  fileName: string;
+}
+
+/**
+ * Imports a custom grimoire cover image directly into the organized covers folder:
+ * - `assets/_capas/personagens/<slug>-capa.<ext>` for characters
+ * - `assets/_capas/campanhas/<slug>-capa.<ext>` for campaigns
+ */
+export async function importGrimoireCoverImage(
+  app: App,
+  params: ImportGrimoireCoverParams
+): Promise<ImportGrimoireCoverResult> {
+  const assetsRoot = (params.assetsRoot ?? "assets").replace(/^\/+|\/+$/g, "");
+  const subFolder = params.kind === "character" ? "personagens" : "campanhas";
+  const targetFolder = `${assetsRoot}/_capas/${subFolder}`;
+
+  const extFromName = params.originalName
+    ? getImageExtension(params.originalName)
+    : "";
+  const ext = extFromName || getMimeExtension(params.mimeType) || "png";
+
+  const safeSlug =
+    sanitizeImageBaseName(params.slug)
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "") || "capa";
+
+  await ensureFolderExists(app, targetFolder);
+
+  let fileName = `${safeSlug}-capa.${ext}`;
+  let targetPath = `${targetFolder}/${fileName}`;
+  let suffix = 2;
+  while (app.vault.getAbstractFileByPath(targetPath)) {
+    fileName = `${safeSlug}-capa-${suffix}.${ext}`;
+    targetPath = `${targetFolder}/${fileName}`;
+    suffix += 1;
+  }
+
+  await app.vault.createBinary(targetPath, params.data);
+
+  return {
+    newPath: targetPath,
+    fileName,
+  };
+}

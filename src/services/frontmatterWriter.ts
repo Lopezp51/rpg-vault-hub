@@ -5,6 +5,7 @@ import {
   type CharacterCombatState,
   type ResourceTracker,
 } from "../data/characterTrackers";
+import { serializeGrimoireConfig } from "../data/grimoire";
 import {
   buildCanonicalFrontmatter,
   formatSessionFileName,
@@ -16,6 +17,7 @@ import type {
   CampaignRecord,
   CampaignRole,
   EntityType,
+  GrimoireConfig,
   HubSettings,
 } from "../data/types";
 
@@ -224,10 +226,12 @@ export interface SafeFrontmatterPatch {
   act?: string;
   chapter?: string;
   gm_only?: boolean;
+  spoiler?: boolean;
   cover?: string;
   tags?: string[];
   accent?: string;
   setting?: string;
+  grimoire?: GrimoireConfig;
   combat?: CharacterCombatState;
   trackers?: ResourceTracker[];
 }
@@ -308,10 +312,17 @@ export async function updateEntityFrontmatter(
       if (patch.gm_only) fm.gm_only = true;
       else delete fm.gm_only;
     }
+    if (patch.spoiler !== undefined) {
+      if (patch.spoiler) fm.spoiler = true;
+      else delete fm.spoiler;
+    }
     setOrDeleteString("cover", patch.cover);
     setOrDeleteArray("tags", patch.tags, false);
     setOrDeleteString("accent", patch.accent);
     setOrDeleteString("setting", patch.setting);
+    if (patch.grimoire !== undefined) {
+      fm.grimoire = serializeGrimoireConfig(patch.grimoire);
+    }
     if (patch.combat !== undefined) {
       fm.combat = serializeCombatForFrontmatter(patch.combat);
     }

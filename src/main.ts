@@ -8,9 +8,16 @@ import {
 } from "./services/demoGenerator";
 import { scanVaultIndex } from "./services/vaultScanner";
 import {
+  CHRONICLE_VIEW_TYPE,
+  ChronicleView,
+  NOTEBOOKS_VIEW_TYPE,
+  NotebooksView,
+} from "./ui/BookShelfTabView";
+import {
   CHARACTER_PANE_VIEW_TYPE,
   CharacterPaneView,
 } from "./ui/CharacterPaneView";
+import type { BookViewTarget, HubViewAction } from "./ui/HubContext";
 import { HUB_VIEW_TYPE, HubView, type HubViewHost } from "./ui/HubView";
 import {
   QUICK_ACTIONS_VIEW_TYPE,
@@ -69,6 +76,14 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       return new HubView(leaf, this);
     });
 
+    this.registerView(NOTEBOOKS_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
+      return new NotebooksView(leaf, this);
+    });
+
+    this.registerView(CHRONICLE_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
+      return new ChronicleView(leaf, this);
+    });
+
     this.registerView(CHARACTER_PANE_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
       return new CharacterPaneView(leaf, this);
     });
@@ -77,15 +92,55 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       return new QuickActionsView(leaf, this);
     });
 
-    this.addRibbonIcon("book-open", t(lang, "command.openHub"), () => {
+    this.addRibbonIcon("compass", t(lang, "command.openHub"), () => {
       void this.activateHubView();
+    });
+
+    this.addRibbonIcon("book-open", t(lang, "command.openNotebooks"), () => {
+      void this.activateNotebooksView();
+    });
+
+    this.addRibbonIcon("feather", t(lang, "command.openChronicle"), () => {
+      void this.activateChronicleView();
     });
 
     this.addCommand({
       id: "open-rpg-vault-hub",
       name: t(lang, "command.openHub"),
       callback: () => {
-        void this.activateHubView();
+        void this.activateHubView("open-hub");
+      },
+    });
+
+    this.addCommand({
+      id: "open-notebooks",
+      name: t(lang, "command.openNotebooks"),
+      callback: () => {
+        void this.activateNotebooksView();
+      },
+    });
+
+    this.addCommand({
+      id: "open-chronicle",
+      name: t(lang, "command.openChronicle"),
+      callback: () => {
+        void this.activateChronicleView();
+      },
+    });
+
+    this.addCommand({
+      id: "navigate-back",
+      name: t(lang, "command.navigateBack"),
+      callback: () => {
+        this.triggerHubNavigation("navigate-back");
+      },
+    });
+
+    this.addCommand({
+      id: "navigate-forward",
+      name: t(lang, "command.navigateForward"),
+      callback: () => {
+        this.triggerHubNavigation("navigate-forward");
       },
     });
 
@@ -236,9 +291,47 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     appWithSetting.setting?.openTabById?.(this.manifest.id);
   }
 
-  async activateHubView(
-    action?: "create" | "notebooklm"
-  ): Promise<void> {
+  private triggerHubNavigation(
+    action: "navigate-back" | "navigate-forward"
+  ): void {
+    const dir = action === "navigate-back" ? "back" : "forward";
+
+    const activeNotebooks =
+      this.app.workspace.getActiveViewOfType(NotebooksView);
+    if (activeNotebooks) {
+      activeNotebooks.triggerNavigation(dir);
+      return;
+    }
+
+    const activeChronicle =
+      this.app.workspace.getActiveViewOfType(ChronicleView);
+    if (activeChronicle) {
+      activeChronicle.triggerNavigation(dir);
+      return;
+    }
+
+    const activeHub = this.app.workspace.getActiveViewOfType(HubView);
+    if (activeHub) {
+      activeHub.triggerAction(action);
+      return;
+    }
+
+    const leaf = this.app.workspace.getLeavesOfType(HUB_VIEW_TYPE)[0];
+    if (leaf && leaf.view instanceof HubView) {
+      leaf.view.triggerAction(action);
+    }
+  }
+
+  async activateHubView(action?: HubViewAction): Promise<void> {
+    if (action === "open-notebooks") {
+      await this.activateNotebooksView();
+      return;
+    }
+    if (action === "open-chronicle") {
+      await this.activateChronicleView();
+      return;
+    }
+
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(HUB_VIEW_TYPE)[0];
 
@@ -254,6 +347,44 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
 
     if (action && leaf.view instanceof HubView) {
       leaf.view.triggerAction(action);
+    }
+  }
+
+  async activateNotebooksView(target?: BookViewTarget): Promise<void> {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(NOTEBOOKS_VIEW_TYPE)[0];
+
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({
+        type: NOTEBOOKS_VIEW_TYPE,
+        active: true,
+      });
+    }
+
+    await workspace.revealLeaf(leaf);
+
+    if (target && leaf.view instanceof NotebooksView) {
+      leaf.view.openTarget(target);
+    }
+  }
+
+  async activateChronicleView(target?: BookViewTarget): Promise<void> {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(CHRONICLE_VIEW_TYPE)[0];
+
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({
+        type: CHRONICLE_VIEW_TYPE,
+        active: true,
+      });
+    }
+
+    await workspace.revealLeaf(leaf);
+
+    if (target && leaf.view instanceof ChronicleView) {
+      leaf.view.openTarget(target);
     }
   }
 
@@ -304,8 +435,16 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
   }
 
   async setupTabletopLayout(): Promise<void> {
+    // 1. Sidebars: Quick Actions (left) + Character Pane (right, expanded)
     await this.activateQuickActionsPane();
     await this.activateCharacterPane();
+
+    // 2. Center 3 native tabs: RPG Vault Hub | Cadernos | Crônica
+    await this.activateHubView();
+    await this.activateNotebooksView();
+    await this.activateChronicleView();
+
+    // 3. Focus back on RPG Vault Hub in the center tab bar
     await this.activateHubView();
     new Notice(t(this.getCurrentLang(), "tabletopLayout.appliedNotice"));
   }

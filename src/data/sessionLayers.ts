@@ -171,6 +171,88 @@ export function getSessionLayerMarkdown(
   }
 }
 
+export type SessionBriefMode = "brief" | "summary" | "notes";
+
+/**
+ * Strips the leading `## ...` heading line from an extracted layer section.
+ */
+export function stripSectionHeading(sectionMarkdown: string): string {
+  const lines = sectionMarkdown.replace(/\r\n/g, "\n").split("\n");
+  let idx = 0;
+  while (idx < lines.length && lines[idx].trim() === "") idx += 1;
+  if (idx < lines.length && /^##\s+/.test(lines[idx])) {
+    return lines.slice(idx + 1).join("\n").trim();
+  }
+  return sectionMarkdown.trim();
+}
+
+/**
+ * Returns the tabletop brief content (Notes + Summary ONLY, strictly omitting
+ * `## Sessão Completa` so RPG Hub & Cadernos stay fast and scannable).
+ * For legacy notes that have no layer headings at all, falls back to `parsed.all`.
+ */
+export function getSessionBriefMarkdown(
+  parsed: ParsedSessionLayers,
+  mode: SessionBriefMode = "brief"
+): string {
+  if (!parsed.hasLayers) {
+    return parsed.all;
+  }
+
+  if (mode === "summary") {
+    return parsed.summary ?? parsed.notes ?? "";
+  }
+  if (mode === "notes") {
+    return parsed.notes ?? parsed.summary ?? "";
+  }
+
+  const parts: string[] = [];
+  if (parsed.notes) parts.push(parsed.notes);
+  if (parsed.summary) parts.push(parsed.summary);
+  return parts.join("\n\n").trim();
+}
+
+/**
+ * Returns ONLY the literary narrative body inside `## Sessão Completa`
+ * (without the `## Sessão Completa` heading itself), or empty string if absent.
+ */
+export function getSessionChronicleMarkdown(
+  parsed: ParsedSessionLayers
+): string {
+  if (!parsed.full) return "";
+  return stripSectionHeading(parsed.full);
+}
+
+/**
+ * Checks whether a parsed session has meaningful literary prose in `## Sessão Completa`.
+ */
+export function hasSessionChronicle(parsed: ParsedSessionLayers): boolean {
+  return getSessionChronicleMarkdown(parsed).length > 0;
+}
+
+/**
+ * Counts approximate readable words in Markdown text.
+ */
+export function countMarkdownWords(markdown: string): number {
+  const stripped = markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[\[[^\]]+\]\]/g, " ")
+    .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, "$2")
+    .replace(/\[\[([^\]]+)\]\]/g, "$1")
+    .replace(/[#>*_`~[\]()]/g, " ")
+    .trim();
+  if (!stripped) return 0;
+  return stripped.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Estimates reading time in whole minutes (minimum 1 minute for non-empty prose).
+ */
+export function estimateReadingMinutes(wordCount: number, wpm = 200): number {
+  if (wordCount <= 0) return 0;
+  return Math.max(1, Math.round(wordCount / Math.max(80, wpm)));
+}
+
 /**
  * Checks whether a Markdown body contains any `> [!gm-secret]` callout blocks.
  */

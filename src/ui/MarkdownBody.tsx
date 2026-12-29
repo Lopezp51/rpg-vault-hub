@@ -7,6 +7,65 @@ interface MarkdownBodyProps {
   sourcePath: string;
   className?: string;
   onInternalLinkClick?: (target: string) => boolean | void;
+  enableInlineSpoilers?: boolean;
+}
+
+const INLINE_SPOILER_RE = /\|\|([^|\r\n]+?)\|\|/g;
+
+function hydrateInlineSpoilers(root: HTMLElement, spoilerTitle: string): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const textNodes: Text[] = [];
+  let node = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (
+      parent &&
+      !parent.closest("code, pre, a, button.rvh-inline-spoiler") &&
+      node.nodeValue &&
+      node.nodeValue.includes("||")
+    ) {
+      textNodes.push(node as Text);
+    }
+    node = walker.nextNode();
+  }
+
+  for (const textNode of textNodes) {
+    const raw = textNode.nodeValue ?? "";
+    INLINE_SPOILER_RE.lastIndex = 0;
+    if (!INLINE_SPOILER_RE.test(raw)) continue;
+
+    const frag = document.createDocumentFragment();
+    let lastIndex = 0;
+    INLINE_SPOILER_RE.lastIndex = 0;
+    let match: RegExpExecArray | null = null;
+    while ((match = INLINE_SPOILER_RE.exec(raw)) !== null) {
+      if (match.index > lastIndex) {
+        frag.appendChild(document.createTextNode(raw.slice(lastIndex, match.index)));
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rvh-inline-spoiler";
+      btn.setAttribute("data-revealed", "false");
+      btn.setAttribute("aria-pressed", "false");
+      btn.title = spoilerTitle;
+      btn.textContent = match[1];
+      btn.addEventListener("click", (evt) => {
+        evt.preventDefault();
+        evt.stopPropagation();
+        const isRevealed = btn.getAttribute("data-revealed") === "true";
+        const next = isRevealed ? "false" : "true";
+        btn.setAttribute("data-revealed", next);
+        btn.setAttribute("aria-pressed", next);
+      });
+      frag.appendChild(btn);
+      lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < raw.length) {
+      frag.appendChild(document.createTextNode(raw.slice(lastIndex)));
+    }
+    textNode.parentNode?.replaceChild(frag, textNode);
+  }
 }
 
 export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
@@ -14,8 +73,9 @@ export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
   sourcePath,
   className,
   onInternalLinkClick,
+  enableInlineSpoilers = true,
 }) => {
-  const { app, openEntityByName, openNote } = useHub();
+  const { app, openEntityByName, openNote, t } = useHub();
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -33,6 +93,9 @@ export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
     let cancelled = false;
     void MarkdownRenderer.render(app, markdown, el, sourcePath, component).then(() => {
       if (cancelled) return;
+      if (enableInlineSpoilers) {
+        hydrateInlineSpoilers(el, t("grimoire.spoiler.inlineLabel"));
+      }
       const links = el.querySelectorAll<HTMLAnchorElement>("a.internal-link");
       links.forEach((anchor) => {
         anchor.addEventListener("click", (evt) => {
@@ -61,7 +124,16 @@ export const MarkdownBody: React.FC<MarkdownBodyProps> = ({
       cancelled = true;
       component.unload();
     };
-  }, [app, markdown, sourcePath, onInternalLinkClick, openEntityByName, openNote]);
+  }, [
+    app,
+    markdown,
+    sourcePath,
+    onInternalLinkClick,
+    openEntityByName,
+    openNote,
+    enableInlineSpoilers,
+    t,
+  ]);
 
   return (
     <div

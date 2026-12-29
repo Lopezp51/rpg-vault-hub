@@ -1,4 +1,5 @@
 import type {
+  BookViewMode,
   HubSettings,
   NotebookLmFormat,
   ThemePreset,
@@ -14,6 +15,8 @@ export const DEFAULT_SETTINGS: HubSettings = {
   campaignsFolder: "Campanhas",
   supplementsFolder: "Suplementos",
   viewMode: "poster",
+  bookViewMode: "editorial",
+  grimoireFontScale: 1,
   cardWidth: 210,
   enableSheetSidecarRead: true,
   sheetDataFolder: "D&D Character Sheet/Character Data",
@@ -36,6 +39,10 @@ function isViewMode(value: unknown): value is ViewMode {
   return value === "poster" || value === "cards" || value === "list";
 }
 
+function isBookViewMode(value: unknown): value is BookViewMode {
+  return value === "editorial" || value === "grimoire";
+}
+
 function isNotebookLmFormat(value: unknown): value is NotebookLmFormat {
   return value === "md" || value === "txt";
 }
@@ -54,6 +61,16 @@ function clampNumber(
 ): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function clampFloat(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, value)) * 100) / 100;
 }
 
 export function normalizeSettings(raw: unknown): HubSettings {
@@ -88,6 +105,15 @@ export function normalizeSettings(raw: unknown): HubSettings {
     viewMode: isViewMode(input.viewMode)
       ? input.viewMode
       : DEFAULT_SETTINGS.viewMode,
+    bookViewMode: isBookViewMode(input.bookViewMode)
+      ? input.bookViewMode
+      : DEFAULT_SETTINGS.bookViewMode,
+    grimoireFontScale: clampFloat(
+      input.grimoireFontScale,
+      0.85,
+      1.35,
+      DEFAULT_SETTINGS.grimoireFontScale
+    ),
     cardWidth: clampNumber(input.cardWidth, 150, 320, DEFAULT_SETTINGS.cardWidth),
     enableSheetSidecarRead:
       typeof input.enableSheetSidecarRead === "boolean"

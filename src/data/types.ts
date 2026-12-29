@@ -29,6 +29,38 @@ export type LocationType =
 
 export type ViewMode = "poster" | "cards" | "list";
 
+export type BookViewMode = "editorial" | "grimoire";
+
+export type GrimoireBookMode = "notebook" | "chronicle";
+
+export type GrimoirePaperStyle = "aged" | "parchment" | "nocturne";
+
+export type GrimoireCornerStyle = "gold" | "bronze" | "silver" | "none";
+
+export type GrimoireClaspStyle = "leather-buckle" | "brass-lock" | "ribbon" | "none";
+
+export type GrimoireEmblem =
+  | "sun"
+  | "moon"
+  | "sword"
+  | "shield"
+  | "book"
+  | "crown"
+  | "skull"
+  | "compass";
+
+export interface GrimoireConfig {
+  coverColor: string;
+  cornerStyle: GrimoireCornerStyle;
+  claspStyle: GrimoireClaspStyle;
+  emblem: GrimoireEmblem;
+  paperStyle: GrimoirePaperStyle;
+  coverImage?: string;
+  coverImageShowText?: boolean;
+  coverImageShowSpine?: boolean;
+  coverImageShowFittings?: boolean;
+}
+
 export type ThemePreset = "parchment" | "native";
 
 export type NotebookLmFormat = "md" | "txt";
@@ -49,6 +81,7 @@ export interface BaseEntityRecord {
   cover?: string;
   gallery: string[];
   gmOnly: boolean;
+  spoiler?: boolean;
   tags: string[];
   mtime: number;
   bodyExcerpt: string;
@@ -67,6 +100,7 @@ export interface CampaignRecord extends BaseEntityRecord {
   accent?: string;
   started?: string;
   folderPath: string;
+  grimoire?: GrimoireConfig;
 }
 
 export interface SessionRecord extends BaseEntityRecord {
@@ -135,6 +169,7 @@ export interface PcRecord extends BaseEntityRecord {
   combat?: CharacterCombatState;
   trackers?: ResourceTracker[];
   satelliteNotes: SatelliteNote[];
+  grimoire?: GrimoireConfig;
 }
 
 export interface LocationRecord extends BaseEntityRecord {
@@ -216,6 +251,8 @@ export interface HubSettings {
   campaignsFolder: string;
   supplementsFolder: string;
   viewMode: ViewMode;
+  bookViewMode: BookViewMode;
+  grimoireFontScale: number;
   cardWidth: number;
   enableSheetSidecarRead: boolean;
   sheetDataFolder: string;

@@ -8,6 +8,22 @@ import type {
 } from "../data/types";
 import type { ResolvedLanguage, TranslationKey } from "../i18n/index";
 
+export interface BookViewTarget {
+  campaignSlug?: string;
+  pcPath?: string;
+  sessionPath?: string;
+  pageAnchor?: string;
+}
+
+export type HubViewAction =
+  | "create"
+  | "notebooklm"
+  | "open-hub"
+  | "open-notebooks"
+  | "open-chronicle"
+  | "navigate-back"
+  | "navigate-forward";
+
 export interface HubPluginApi {
   settings: HubSettings;
   index: VaultIndex;
@@ -17,7 +33,9 @@ export interface HubPluginApi {
   generateDemo: () => Promise<number>;
   removeDemo: () => Promise<number>;
   setupTabletopLayout: () => Promise<void>;
-  activateHubView: (action?: "create" | "notebooklm") => Promise<void>;
+  activateHubView: (action?: HubViewAction) => Promise<void>;
+  activateNotebooksView: (target?: BookViewTarget) => Promise<void>;
+  activateChronicleView: (target?: BookViewTarget) => Promise<void>;
   activateCharacterPane: (pcPath?: string) => Promise<void>;
   activateQuickActionsPane: () => Promise<void>;
   openCreateEntityModal: (defaultType?: EntityType, campaignSlug?: string) => void;

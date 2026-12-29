@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { useHub } from "./HubContext";
-import { IconSearch, IconShield, IconSparkles } from "./icons";
+import { IconBookOpen, IconSearch, IconShield, IconSparkles } from "./icons";
 
 export const GlobalCharactersView: React.FC = () => {
-  const { index, t, resolveImageSrc, openEntity } = useHub();
+  const { plugin, index, t, resolveImageSrc, openEntity } = useHub();
   const [search, setSearch] = useState("");
   const [campaignFilter, setCampaignFilter] = useState("all");
 
@@ -147,6 +147,20 @@ export const GlobalCharactersView: React.FC = () => {
                         })}
                       </span>
                     )}
+                  </div>
+
+                  <div className="rvh-pc-card-actions">
+                    <button
+                      type="button"
+                      className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-pc-journal-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void plugin.activateNotebooksView({ pcPath: pc.path });
+                      }}
+                    >
+                      <IconBookOpen size={13} />
+                      <span>{t("characters.openJournal3d")}</span>
+                    </button>
                   </div>
                 </div>
               </article>

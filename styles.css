@@ -1344,6 +1344,23 @@
   gap: 4px;
   padding: 0 18px 10px;
   overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+}
+
+.rvh-campaign-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .rvh-root button.rvh-tab-btn {
@@ -5979,4 +5996,5353 @@
   line-height: 1;
   color: var(--rvh-orn-glyph);
   background-color: var(--rvh-elevated);
+}
+
+
+/* ==========================================================================
+   GRIMOIRE BOOK MODE — Physical Open Book, 3D Cover, Sticky Tabs & Page Flip
+   ========================================================================== */
+
+.rvh-book-empty-switcher {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.rvh-book-mode-switch {
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  --rvh-grimoire-cover: #6b3a1e;
+  --rvh-g-paper-bg: #f3e6cb;
+  --rvh-g-paper-edge: rgba(142, 92, 42, 0.22);
+  --rvh-g-ink: #3a2416;
+  --rvh-g-heading: #84351c;
+  --rvh-g-heading-fg: #fdf6e8;
+  --rvh-g-muted: #76573e;
+  --rvh-g-rule: rgba(132, 68, 42, 0.32);
+  --rvh-g-pill-bg: rgba(132, 53, 28, 0.1);
+  --rvh-g-pill-border: rgba(132, 53, 28, 0.28);
+  --rvh-g-pill-fg: #6f2913;
+  --rvh-g-link: #8c3718;
+  --rvh-g-gutter-dark: rgba(42, 22, 10, 0.28);
+  --rvh-g-gutter-mid: rgba(58, 34, 16, 0.12);
+  --rvh-g-stack-a: #e8d8b7;
+  --rvh-g-stack-b: #ccb58a;
+  --rvh-g-metal: #d9b15f;
+}
+
+.rvh-grimoire-root[data-paper="parchment"] {
+  --rvh-g-paper-bg: #faf5ea;
+  --rvh-g-paper-edge: rgba(164, 134, 96, 0.14);
+  --rvh-g-ink: #2c1e15;
+  --rvh-g-heading: #7a3e22;
+  --rvh-g-heading-fg: #fdf6e8;
+  --rvh-g-muted: #735f4e;
+  --rvh-g-rule: rgba(132, 68, 42, 0.24);
+  --rvh-g-pill-bg: rgba(122, 62, 34, 0.08);
+  --rvh-g-pill-border: rgba(122, 62, 34, 0.24);
+  --rvh-g-pill-fg: #6b341a;
+  --rvh-g-link: #853c1b;
+  --rvh-g-gutter-dark: rgba(36, 22, 12, 0.2);
+  --rvh-g-gutter-mid: rgba(50, 32, 18, 0.08);
+  --rvh-g-stack-a: #f2ead9;
+  --rvh-g-stack-b: #d6c8ad;
+}
+
+.rvh-grimoire-root[data-paper="nocturne"] {
+  --rvh-g-paper-bg: #14192b;
+  --rvh-g-paper-edge: rgba(4, 6, 16, 0.55);
+  --rvh-g-ink: #e4dfc8;
+  --rvh-g-heading: #d4a65a;
+  --rvh-g-heading-fg: #14192b;
+  --rvh-g-muted: #98a0b8;
+  --rvh-g-rule: rgba(212, 166, 90, 0.3);
+  --rvh-g-pill-bg: rgba(212, 166, 90, 0.12);
+  --rvh-g-pill-border: rgba(212, 166, 90, 0.32);
+  --rvh-g-pill-fg: #ebca88;
+  --rvh-g-link: #e2b86d;
+  --rvh-g-gutter-dark: rgba(2, 3, 9, 0.72);
+  --rvh-g-gutter-mid: rgba(4, 6, 16, 0.34);
+  --rvh-g-stack-a: #1e253d;
+  --rvh-g-stack-b: #0c101d;
+}
+
+.rvh-grimoire-root[data-corners="gold"] {
+  --rvh-g-metal: #dfba67;
+}
+.rvh-grimoire-root[data-corners="bronze"] {
+  --rvh-g-metal: #c4844e;
+}
+.rvh-grimoire-root[data-corners="silver"] {
+  --rvh-g-metal: #cbd3df;
+}
+
+/* ---------- Top Utility Bar ---------- */
+.rvh-grimoire-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-topbar-left,
+.rvh-grimoire-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Wooden Study Desk Backdrop ---------- */
+.rvh-grimoire-desk {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 18px 22px 16px;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(201, 162, 89, 0.08) 0%, transparent 66%),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.28) 100%),
+    var(--rvh-bg);
+}
+
+/* ==========================================================================
+   SCREEN 0: 3D CLOSED BOOK COVER & STUDIO CUSTOMIZER
+   ========================================================================== */
+
+.rvh-grimoire-cover-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  width: 100%;
+  max-width: 980px;
+  margin: auto;
+  padding: 6px 0;
+}
+
+.rvh-grimoire-cover-stage--with-studio {
+  justify-content: center;
+  align-items: stretch;
+}
+
+.rvh-grimoire-cover-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  perspective: 1600px;
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-cover-3d {
+  position: relative;
+  width: 316px;
+  height: 444px;
+  border-radius: 6px 14px 14px 6px;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 232, 190, 0.14) 0%, transparent 52%),
+    radial-gradient(circle at 80% 84%, rgba(0, 0, 0, 0.34) 0%, transparent 58%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.22) 100%),
+    var(--rvh-grimoire-cover);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.26),
+    inset -3px 0 8px rgba(0, 0, 0, 0.35),
+    12px 18px 34px rgba(0, 0, 0, 0.45),
+    2px 4px 10px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+  transform: rotateY(-4deg);
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, opacity 240ms ease;
+  user-select: none;
+}
+
+.rvh-grimoire-cover-3d:hover,
+.rvh-grimoire-cover-3d:focus-visible {
+  transform: rotateY(-10deg) translateY(-5px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.32),
+    inset -3px 0 8px rgba(0, 0, 0, 0.35),
+    18px 26px 46px rgba(0, 0, 0, 0.52),
+    4px 6px 12px rgba(0, 0, 0, 0.34);
+  outline: none;
+}
+
+.rvh-grimoire-cover-3d--opening {
+  transform: rotateY(-42deg) scale(1.04) translateX(-16px);
+  opacity: 0.18;
+}
+
+/* Raised Leather Spine */
+.rvh-cover-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 30px;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(255, 232, 195, 0.14) 36%,
+    rgba(0, 0, 0, 0.12) 68%,
+    rgba(0, 0, 0, 0.48) 100%
+  );
+  border-right: 1px solid rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 36px 0;
+  z-index: 3;
+}
+
+.rvh-cover-spine-rib {
+  display: block;
+  height: 7px;
+  margin: 0 2px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 235, 200, 0.24) 0%,
+    rgba(0, 0, 0, 0.12) 55%,
+    rgba(0, 0, 0, 0.44) 100%
+  );
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.32);
+}
+
+/* Stacked Gilded Page Edges on Right */
+.rvh-cover-page-edges {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  right: -9px;
+  width: 10px;
+  border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f1e2c1 0px,
+    #f1e2c1 1.5px,
+    #c5ad80 1.5px,
+    #c5ad80 3px
+  );
+  box-shadow:
+    inset 2px 0 3px rgba(0, 0, 0, 0.3),
+    3px 4px 10px rgba(0, 0, 0, 0.35);
+  z-index: 1;
+}
+
+/* Ornamental Metallic Corners */
+.rvh-cover-corner {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  color: var(--rvh-g-metal);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rvh-cover-corner--tl {
+  top: 6px;
+  left: 34px;
+}
+.rvh-cover-corner--tr {
+  top: 6px;
+  right: 6px;
+  transform: scaleX(-1);
+}
+.rvh-cover-corner--bl {
+  bottom: 6px;
+  left: 34px;
+  transform: scaleY(-1);
+}
+.rvh-cover-corner--br {
+  bottom: 6px;
+  right: 6px;
+  transform: scale(-1, -1);
+}
+
+/* Side Clasp / Buckle / Ribbon */
+.rvh-cover-clasp {
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.rvh-cover-clasp-piece--leather-buckle {
+  width: 54px;
+  height: 26px;
+  border-radius: 6px 8px 8px 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 232, 195, 0.14), rgba(0, 0, 0, 0.36)),
+    var(--rvh-grimoire-cover);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 8px;
+}
+
+.rvh-cover-clasp-piece--leather-buckle .rvh-cover-clasp-hardware {
+  width: 14px;
+  height: 16px;
+  border-radius: 3px;
+  border: 2.5px solid var(--rvh-g-metal);
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+.rvh-cover-clasp-piece--brass-lock {
+  width: 30px;
+  height: 44px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #f0d38a 0%, #b58335 60%, #7d541c 100%);
+  border: 1px solid rgba(40, 22, 8, 0.6);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rvh-cover-clasp-piece--brass-lock .rvh-cover-clasp-hardware {
+  width: 8px;
+  height: 14px;
+  border-radius: 4px;
+  background: rgba(34, 18, 6, 0.65);
+}
+
+.rvh-cover-ribbon {
+  position: absolute;
+  bottom: -24px;
+  left: 62%;
+  width: 18px;
+  height: 30px;
+  background: linear-gradient(180deg, #9a262c 0%, #6d151b 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+  z-index: 2;
+}
+
+/* Front Cover Typography & Foil Medallion */
+.rvh-cover-front {
+  position: relative;
+  height: 100%;
+  padding: 20px 20px 20px 46px;
+  display: flex;
+  flex-direction: column;
+  z-index: 4;
+}
+
+.rvh-cover-inner-frame {
+  flex: 1;
+  border: 1.5px solid color-mix(in srgb, var(--rvh-g-metal) 58%, transparent);
+  border-radius: 4px 8px 8px 4px;
+  box-shadow:
+    inset 0 0 0 4px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 5px color-mix(in srgb, var(--rvh-g-metal) 26%, transparent);
+  padding: 24px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #f4dfae;
+}
+
+.rvh-cover-system-line {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--rvh-g-metal) 92%, #fff);
+  opacity: 0.9;
+}
+
+.rvh-cover-emblem-medallion {
+  margin: 24px 0 20px;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 1.8px solid color-mix(in srgb, var(--rvh-g-metal) 78%, transparent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 232, 180, 0.18),
+    rgba(0, 0, 0, 0.28)
+  );
+  box-shadow:
+    0 0 0 4px rgba(0, 0, 0, 0.16),
+    inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rvh-g-metal);
+}
+
+.rvh-cover-title {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: #f6e1b0;
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(223, 186, 103, 0.18);
+}
+
+.rvh-cover-setting {
+  margin: 10px 0 0;
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  color: rgba(246, 225, 176, 0.8);
+}
+
+.rvh-cover-footer-rule {
+  margin-top: auto;
+  padding-top: 12px;
+  width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--rvh-g-metal) 36%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 225, 176, 0.88);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.rvh-cover-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rvh-root button.rvh-grimoire-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rvh-accent) 60%, transparent);
+  background: var(--rvh-accent);
+  color: var(--rvh-accent-fg);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.rvh-root button.rvh-grimoire-open-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.rvh-root button.rvh-grimoire-customize-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-elevated);
+  color: var(--rvh-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.rvh-root button.rvh-grimoire-customize-btn:hover {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+}
+
+/* ==========================================================================
+   COVER CUSTOMIZER STUDIO PANEL
+   ========================================================================== */
+
+.rvh-cover-studio {
+  width: 360px;
+  max-width: 100%;
+  background: var(--rvh-elevated);
+  border: 1px solid var(--rvh-border);
+  border-radius: 14px;
+  box-shadow: var(--rvh-shadow-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.rvh-cover-studio-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+}
+
+.rvh-cover-studio-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rvh-cover-studio-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rvh-cover-studio-title {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--rvh-heading);
+}
+
+.rvh-cover-studio-subtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--rvh-muted);
+  line-height: 1.35;
+}
+
+.rvh-cover-studio-body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.rvh-studio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rvh-studio-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rvh-muted);
+}
+
+.rvh-studio-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rvh-root button.rvh-leather-swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.rvh-root button.rvh-leather-swatch:hover {
+  border-color: var(--rvh-accent-border);
+}
+
+.rvh-root button.rvh-leather-swatch--active {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+  font-weight: 600;
+}
+
+.rvh-leather-swatch-chip {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 236, 200, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff6e0;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25);
+}
+
+.rvh-leather-swatch-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rvh-studio-chip-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rvh-studio-chip-row button.rvh-studio-chip {
+  justify-content: center;
+  text-align: center;
+  padding: 5px 6px;
+}
+
+.rvh-studio-chip-row--wrap {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rvh-studio-chip-row--wrap button.rvh-studio-chip {
+  justify-content: center;
+  text-align: center;
+  padding: 5px 10px;
+}
+
+.rvh-root button.rvh-studio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-studio-chip--active {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-heading);
+  font-weight: 600;
+}
+
+.rvh-studio-metal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+
+.rvh-studio-emblem-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rvh-root button.rvh-emblem-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-emblem-btn--active {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-accent);
+  font-weight: 600;
+}
+
+.rvh-studio-paper-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.rvh-root button.rvh-paper-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-paper-card--active {
+  border-color: var(--rvh-accent);
+  box-shadow: 0 0 0 2px var(--rvh-accent-soft);
+}
+
+.rvh-paper-card-preview {
+  width: 100%;
+  height: 28px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--rvh-font-serif);
+  font-weight: 700;
+  font-size: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+.rvh-paper-card--aged .rvh-paper-card-preview {
+  background: #f3e6cb;
+  color: #84351c;
+}
+.rvh-paper-card--parchment .rvh-paper-card-preview {
+  background: #faf5ea;
+  color: #5c2d16;
+}
+.rvh-paper-card--nocturne .rvh-paper-card-preview {
+  background: #14192b;
+  color: #d4a65a;
+  border: 1px solid rgba(212, 166, 90, 0.34);
+}
+
+.rvh-paper-card-label {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rvh-cover-studio-footer {
+  padding: 9px 16px;
+  border-top: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+}
+
+.rvh-studio-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--rvh-muted);
+}
+
+/* ==========================================================================
+   OPEN BOOK SPREAD (2-PAGE DESKTOP / 1-PAGE MOBILE)
+   ========================================================================== */
+
+.rvh-grimoire-open-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 1180px;
+  height: 100%;
+  min-height: 0;
+  margin: auto 0;
+  gap: 12px;
+}
+
+.rvh-grimoire-book-assembly {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 460px;
+  max-height: 760px;
+}
+
+/* Physical Leather Board Framing the Open Book */
+.rvh-grimoire-board {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 1060px;
+  padding: 11px 12px 13px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.14) 0%, rgba(0, 0, 0, 0.24) 100%),
+    var(--rvh-grimoire-cover);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.28),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.42),
+    0 20px 50px rgba(0, 0, 0, 0.44),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.rvh-grimoire-board--single {
+  max-width: 640px;
+  padding: 9px 10px 11px;
+}
+
+/* Stacked Paper Sheet Thickness on Left & Right */
+.rvh-grimoire-edge-stack {
+  width: 9px;
+  flex-shrink: 0;
+  margin: 4px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--rvh-g-stack-a) 0px,
+    var(--rvh-g-stack-a) 1.5px,
+    var(--rvh-g-stack-b) 1.5px,
+    var(--rvh-g-stack-b) 3px
+  );
+}
+
+.rvh-grimoire-edge-stack--left {
+  border-radius: 4px 0 0 4px;
+  box-shadow: inset 2px 0 4px rgba(0, 0, 0, 0.25);
+}
+
+.rvh-grimoire-edge-stack--right {
+  border-radius: 0 4px 4px 0;
+  box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Open Paper Spread */
+.rvh-grimoire-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 4px;
+  background-color: var(--rvh-g-paper-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 62%, var(--rvh-g-paper-edge) 100%);
+  color: var(--rvh-g-ink);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 3px 12px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-spread {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Lightweight SVG feTurbulence Paper Grain */
+.rvh-grimoire-paper-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.048;
+  z-index: 2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+/* Central Spine Gutter Shadow */
+.rvh-grimoire-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 52px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--rvh-g-gutter-mid) 28%,
+    var(--rvh-g-gutter-dark) 49%,
+    rgba(0, 0, 0, 0.42) 50%,
+    var(--rvh-g-gutter-dark) 51%,
+    var(--rvh-g-gutter-mid) 72%,
+    transparent 100%
+  );
+}
+
+/* Individual Book Leaves */
+.rvh-grimoire-leaf {
+  position: relative;
+  z-index: 3;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rvh-grimoire-leaf--left {
+  padding: 20px 30px 14px 28px;
+}
+
+.rvh-grimoire-leaf--right {
+  padding: 20px 28px 14px 30px;
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-leaf--left {
+  padding: 18px 20px 14px 24px;
+  box-shadow: inset 14px 0 18px -12px var(--rvh-g-gutter-dark);
+}
+
+.rvh-grimoire-page-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rvh-grimoire-running-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--rvh-g-rule);
+  font-family: var(--rvh-font-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rvh-g-muted);
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-secret-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--rvh-gm-bg);
+  color: var(--rvh-gm-fg);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+}
+
+.rvh-grimoire-page-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--rvh-g-rule) 65%, transparent);
+  text-align: center;
+  font-family: var(--rvh-font-serif);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--rvh-g-muted);
+  flex-shrink: 0;
+}
+
+/* ---------- 3D Page Flip Animation ---------- */
+.rvh-grimoire-flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 8;
+  pointer-events: none;
+  backface-visibility: hidden;
+  background-color: var(--rvh-g-paper-bg);
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.36);
+}
+
+.rvh-grimoire-flip-leaf--next {
+  right: 0;
+  transform-origin: left center;
+  background-image: linear-gradient(
+    90deg,
+    var(--rvh-g-gutter-dark) 0%,
+    transparent 24%,
+    rgba(255, 255, 255, 0.14) 70%,
+    var(--rvh-g-paper-edge) 100%
+  );
+  animation: rvh-page-flip-next 420ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.rvh-grimoire-flip-leaf--prev {
+  left: 0;
+  transform-origin: right center;
+  background-image: linear-gradient(
+    270deg,
+    var(--rvh-g-gutter-dark) 0%,
+    transparent 24%,
+    rgba(255, 255, 255, 0.14) 70%,
+    var(--rvh-g-paper-edge) 100%
+  );
+  animation: rvh-page-flip-prev 420ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-flip-leaf {
+  width: 100%;
+  left: 0;
+  right: 0;
+}
+
+@keyframes rvh-page-flip-next {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 0.96;
+  }
+  50% {
+    box-shadow: -18px 0 36px rgba(0, 0, 0, 0.34);
+    opacity: 0.98;
+  }
+  100% {
+    transform: rotateY(-180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rvh-page-flip-prev {
+  0% {
+    transform: rotateY(0deg);
+    opacity: 0.96;
+  }
+  50% {
+    box-shadow: 18px 0 36px rgba(0, 0, 0, 0.34);
+    opacity: 0.98;
+  }
+  100% {
+    transform: rotateY(180deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rvh-grimoire-flip-leaf {
+    animation: none !important;
+    display: none;
+  }
+  .rvh-grimoire-cover-3d {
+    transition: none;
+  }
+}
+
+/* Edge Hover Turn Arrows */
+.rvh-root button.rvh-grimoire-edge-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 54px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--rvh-g-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 6;
+  opacity: 0.24;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.rvh-root .rvh-grimoire-board--single button.rvh-grimoire-edge-btn {
+  display: none;
+}
+
+.rvh-grimoire-spread:hover .rvh-grimoire-edge-btn {
+  opacity: 0.65;
+}
+
+.rvh-root button.rvh-grimoire-edge-btn:hover {
+  opacity: 1;
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-heading);
+}
+
+.rvh-root button.rvh-grimoire-edge-btn--prev {
+  left: 4px;
+}
+
+.rvh-root button.rvh-grimoire-edge-btn--next {
+  right: 4px;
+}
+
+/* ==========================================================================
+   STICKY TABS (RIGHT OUTER EDGE + MOBILE HORIZONTAL RIBBON)
+   ========================================================================== */
+
+.rvh-grimoire-sticky-tabs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 102px;
+  padding: 20px 0 16px;
+  margin-left: -3px;
+  z-index: 5;
+  flex-shrink: 0;
+}
+
+.rvh-root button.rvh-grimoire-sticky-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 78px;
+  padding: 7px 12px 7px 11px;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  border-left: none;
+  border-radius: 0 8px 8px 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.16) 100%),
+    var(--rvh-tab-color, #84351c);
+  color: #fdf6e8;
+  font-family: var(--rvh-font-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  box-shadow:
+    inset 3px 0 5px rgba(0, 0, 0, 0.22),
+    3px 3px 8px rgba(0, 0, 0, 0.26);
+  cursor: pointer;
+  transform: translateX(0);
+  transition: filter 160ms ease, padding 160ms ease, min-width 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.rvh-root button.rvh-grimoire-sticky-tab:hover {
+  transform: translateX(0);
+  min-width: 84px;
+  padding-left: 14px;
+  padding-right: 14px;
+  filter: brightness(1.08);
+}
+
+.rvh-root button.rvh-grimoire-sticky-tab--active {
+  transform: translateX(0);
+  min-width: 92px;
+  padding-left: 16px;
+  padding-right: 16px;
+  filter: brightness(1.14);
+  border-color: rgba(246, 225, 176, 0.52);
+  border-left: none;
+  box-shadow:
+    inset 3px 0 5px rgba(0, 0, 0, 0.2),
+    5px 4px 12px rgba(0, 0, 0, 0.36);
+}
+
+.rvh-root button.rvh-grimoire-sticky-tab:focus-visible {
+  outline: 2px solid rgba(246, 225, 176, 0.72);
+  outline-offset: 1px;
+  box-shadow:
+    inset 3px 0 5px rgba(0, 0, 0, 0.2),
+    5px 4px 12px rgba(0, 0, 0, 0.36);
+}
+
+.rvh-grimoire-sticky-label {
+  white-space: nowrap;
+}
+
+/* Single-Page Mobile/Tablet Ribbon Tabs */
+.rvh-grimoire-mobile-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: 100%;
+  max-width: 640px;
+  overflow-x: auto;
+  padding: 2px 10px 0;
+  margin-bottom: -9px;
+  z-index: 5;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+
+.rvh-grimoire-mobile-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rvh-root button.rvh-grimoire-mobile-tab {
+  padding: 5px 11px 6px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  border-bottom: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.14) 100%),
+    var(--rvh-tab-color, #84351c);
+  color: #fdf6e8;
+  font-family: var(--rvh-font-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
+  white-space: nowrap;
+  flex-shrink: 0;
+  opacity: 0.78;
+  cursor: pointer;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-mobile-tab--active {
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.24);
+}
+
+/* ==========================================================================
+   PAGE TYPES: TOC, SESSION, ENTITY PROFILE, ENTITY LORE, SPOILERS
+   ========================================================================== */
+
+.rvh-grimoire-toc-header {
+  text-align: center;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-toc-eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-grimoire-toc-title {
+  margin: 4px 0 6px;
+  font-family: var(--rvh-font-serif);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-grimoire-ornament-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--rvh-g-heading);
+  opacity: 0.78;
+}
+
+.rvh-grimoire-ornament-rule > span {
+  flex: 1 1 40px;
+  max-width: 90px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--rvh-g-heading), transparent);
+}
+
+.rvh-grimoire-toc-cont-header {
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--rvh-g-muted);
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.rvh-grimoire-toc-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rvh-grimoire-toc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rvh-grimoire-toc-sec-heading {
+  margin: 0 0 2px;
+  font-family: var(--rvh-font-serif);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rvh-g-heading);
+  border-bottom: 1px solid color-mix(in srgb, var(--rvh-g-rule) 75%, transparent);
+  padding-bottom: 3px;
+}
+
+.rvh-grimoire-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rvh-root button.rvh-grimoire-toc-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rvh-g-ink);
+  font-family: var(--rvh-font-serif);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-toc-row:hover {
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-heading);
+}
+
+.rvh-grimoire-toc-entry-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rvh-grimoire-toc-lock {
+  color: var(--rvh-g-heading);
+  display: inline-flex;
+  align-items: center;
+}
+
+.rvh-grimoire-toc-dots {
+  flex: 1 1 20px;
+  border-bottom: 1.5px dotted var(--rvh-g-rule);
+  transform: translateY(-3px);
+  min-width: 16px;
+}
+
+.rvh-grimoire-toc-pagenum {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--rvh-g-heading);
+  flex-shrink: 0;
+}
+
+/* Blank Verso Colophon */
+.rvh-grimoire-page--blank {
+  align-items: center;
+  justify-content: center;
+}
+
+.rvh-grimoire-blank-colophon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  opacity: 0.34;
+  color: var(--rvh-g-heading);
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  margin: auto;
+  text-align: center;
+}
+
+/* ---------- Entity Profile (Left Page) ---------- */
+.rvh-grimoire-profile-scroll,
+.rvh-grimoire-prose-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  padding-bottom: 14px;
+}
+
+.rvh-grimoire-portrait-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.rvh-root button.rvh-grimoire-portrait-btn {
+  position: relative;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1.5px solid var(--rvh-g-rule);
+  background: color-mix(in srgb, var(--rvh-g-paper-bg) 82%, #000 18%);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+  cursor: zoom-in;
+  overflow: hidden;
+  max-width: 190px;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.rvh-root button.rvh-grimoire-portrait-btn:hover {
+  border-color: var(--rvh-g-heading);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.rvh-grimoire-portrait-img {
+  display: block;
+  width: 176px;
+  height: 176px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.rvh-grimoire-portrait-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 12, 8, 0.76);
+  color: #f6e7c8;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.rvh-grimoire-entity-header {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.rvh-grimoire-entity-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-grimoire-status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-pill-fg);
+}
+
+.rvh-grimoire-entity-name {
+  margin: 4px 0 6px;
+  font-family: var(--rvh-font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-grimoire-entity-rule {
+  height: 1px;
+  width: 72%;
+  margin: 0 auto;
+  background: linear-gradient(90deg, transparent, var(--rvh-g-heading), transparent);
+  opacity: 0.55;
+}
+
+.rvh-grimoire-facts-box,
+.rvh-grimoire-connections-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--rvh-g-rule) 75%, transparent);
+  background: color-mix(in srgb, var(--rvh-g-pill-bg) 55%, transparent);
+}
+
+.rvh-grimoire-mini-heading {
+  margin: 0 0 7px;
+  font-family: var(--rvh-font-serif);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-grimoire-facts-grid {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rvh-grimoire-prose-scroll .rvh-grimoire-connections-box {
+  margin-top: 18px;
+}
+
+.rvh-grimoire-fact-row {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+
+.rvh-grimoire-fact-row dt {
+  color: var(--rvh-g-muted);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.rvh-grimoire-fact-row dd {
+  margin: 0;
+  color: var(--rvh-g-ink);
+  font-family: var(--rvh-font-serif);
+  font-weight: 600;
+}
+
+.rvh-root button.rvh-grimoire-inline-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--rvh-g-link);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-grimoire-inline-link:hover {
+  text-decoration-style: solid;
+}
+
+.rvh-grimoire-conn-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rvh-root button.rvh-grimoire-conn-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rvh-g-pill-border);
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-pill-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-conn-pill:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* ---------- Session & Entity Lore Markdown Page ---------- */
+.rvh-grimoire-session-header {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.rvh-grimoire-session-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-grimoire-session-title {
+  margin: 4px 0 8px;
+  font-family: var(--rvh-font-serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-grimoire-loc-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.rvh-root button.rvh-grimoire-loc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--rvh-g-pill-border);
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-pill-fg);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rvh-grimoire-lore-heading {
+  font-family: var(--rvh-font-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rvh-g-heading);
+  margin-bottom: 10px;
+}
+
+.rvh-grimoire-markdown {
+  font-family: var(--rvh-font-serif);
+  font-size: 13.5px;
+  line-height: 1.56;
+  color: var(--rvh-g-ink);
+  --text-normal: var(--rvh-g-ink);
+  --text-muted: var(--rvh-g-muted);
+  --link-color: var(--rvh-g-link);
+  --link-unresolved-color: var(--rvh-g-link);
+}
+
+.rvh-grimoire-markdown ul,
+.rvh-grimoire-markdown ol {
+  margin: 0.35em 0 0.7em;
+  padding-left: 1.35em;
+}
+
+.rvh-grimoire-markdown li {
+  margin-bottom: 0.28em;
+}
+
+.rvh-grimoire-markdown h1,
+.rvh-grimoire-markdown h2,
+.rvh-grimoire-markdown h3,
+.rvh-grimoire-markdown h4 {
+  font-family: var(--rvh-font-serif);
+  color: var(--rvh-g-heading);
+  margin-top: 0.9em;
+  margin-bottom: 0.4em;
+}
+
+.rvh-grimoire-markdown h2 {
+  font-size: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--rvh-g-rule) 65%, transparent);
+  padding-bottom: 3px;
+}
+
+.rvh-grimoire-markdown h3 {
+  font-size: 14.5px;
+}
+
+.rvh-grimoire-markdown p {
+  margin: 0 0 0.72em;
+}
+
+.rvh-grimoire-markdown a.internal-link {
+  color: var(--rvh-g-link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
+.rvh-grimoire-markdown .callout {
+  margin: 0.75em 0;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--rvh-g-pill-border);
+  border-left: 3px solid var(--rvh-g-heading);
+  background: var(--rvh-g-pill-bg);
+}
+
+.rvh-grimoire-markdown .callout-title {
+  color: var(--rvh-g-heading);
+  font-weight: 700;
+}
+
+.rvh-grimoire-markdown .callout[data-callout="read-aloud"] {
+  --callout-color: 132, 53, 28;
+  --callout-icon: lucide-book-open;
+  border: 1px solid color-mix(in srgb, var(--rvh-g-heading) 34%, transparent);
+  border-left: 4px solid var(--rvh-g-heading);
+  background: color-mix(in srgb, var(--rvh-g-pill-bg) 88%, transparent);
+  padding: 11px 14px;
+  font-style: italic;
+}
+
+.rvh-grimoire-markdown .callout[data-callout="read-aloud"] .callout-title {
+  color: var(--rvh-g-heading);
+  font-style: normal;
+  font-family: var(--rvh-font-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rvh-grimoire-markdown .callout[data-callout="gm-secret"] {
+  --callout-color: 156, 37, 43;
+  --callout-icon: lucide-eye-off;
+  border: 1px solid rgba(156, 37, 43, 0.36);
+  border-left: 4px solid #9c252b;
+  background: rgba(156, 37, 43, 0.09);
+  padding: 11px 14px;
+}
+
+.rvh-grimoire-markdown .callout[data-callout="gm-secret"] .callout-title {
+  color: #8b1e24;
+  font-style: normal;
+  font-family: var(--rvh-font-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  .rvh-grimoire-markdown
+  .callout[data-callout="read-aloud"] {
+  --callout-color: 212, 166, 90;
+  border-color: rgba(212, 166, 90, 0.34);
+  border-left-color: #d4a65a;
+  background: rgba(212, 166, 90, 0.11);
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  .rvh-grimoire-markdown
+  .callout[data-callout="gm-secret"] {
+  --callout-color: 226, 118, 124;
+  border-color: rgba(226, 118, 124, 0.4);
+  border-left-color: #d96b70;
+  background: rgba(156, 37, 43, 0.24);
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  .rvh-grimoire-markdown
+  .callout[data-callout="gm-secret"]
+  .callout-title {
+  color: #f4a4a8;
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  .rvh-grimoire-markdown
+  .callout[data-callout="gm-secret"]
+  a.internal-link {
+  color: #f6ddb0;
+}
+
+.rvh-grimoire-continues {
+  margin-top: 12px;
+  text-align: right;
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-grimoire-muted-note {
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  color: var(--rvh-g-muted);
+  text-align: center;
+  margin: 24px 0;
+}
+
+/* ---------- Spoiler Veil & Inline ||Spoiler|| Spans ---------- */
+.rvh-grimoire-spoiler-veil {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 26px 20px;
+  margin: 8px 0;
+  border-radius: 10px;
+  border: 1.5px dashed var(--rvh-g-rule);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--rvh-g-pill-bg) 50%, transparent) 0px,
+      color-mix(in srgb, var(--rvh-g-pill-bg) 50%, transparent) 8px,
+      transparent 8px,
+      transparent 16px
+    );
+}
+
+.rvh-spoiler-wax-seal {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a53138 0%, #68171d 100%);
+  color: #f9e4bd;
+  border: 2px solid rgba(244, 212, 148, 0.55);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.rvh-spoiler-veil-title {
+  margin: 0 0 6px;
+  font-family: var(--rvh-font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-spoiler-veil-sub {
+  margin: 0 0 16px;
+  max-width: 280px;
+  font-size: 12.5px;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-root button.rvh-grimoire-reveal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--rvh-g-heading);
+  background: var(--rvh-g-heading);
+  color: var(--rvh-g-heading-fg);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-reveal-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.rvh-root button.rvh-grimoire-rehide-btn {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--rvh-g-pill-border);
+  background: transparent;
+  color: var(--rvh-g-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.rvh-grimoire-gm-secret-box {
+  margin-top: 14px;
+}
+
+.rvh-root button.rvh-grimoire-gm-veil-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--rvh-g-pill-border);
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-heading);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rvh-grimoire-gm-veil-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.rvh-grimoire-gm-veil-text span {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--rvh-g-ink) 78%, transparent);
+}
+
+.rvh-grimoire-gm-secret-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.rvh-grimoire-gm-secret-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-root button.rvh-grimoire-gm-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--rvh-g-pill-border);
+  background: transparent;
+  color: var(--rvh-g-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* Inline ||spoiler|| clickable spans */
+.rvh-root button.rvh-inline-spoiler {
+  display: inline;
+  padding: 1px 6px;
+  margin: 0 2px;
+  border-radius: 4px;
+  border: 1px solid rgba(132, 53, 28, 0.35);
+  background: #2b1d18;
+  color: transparent;
+  text-shadow: 0 0 8px rgba(255, 240, 210, 0.35);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 180ms ease, color 180ms ease, text-shadow 180ms ease;
+}
+
+.rvh-root button.rvh-inline-spoiler[data-revealed="true"] {
+  background: var(--rvh-g-pill-bg, rgba(132, 53, 28, 0.14));
+  color: inherit;
+  text-shadow: none;
+  user-select: text;
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  button.rvh-inline-spoiler:not([data-revealed="true"]) {
+  background: #27314f;
+  border-color: rgba(212, 166, 90, 0.55);
+  text-shadow: 0 0 8px rgba(235, 202, 136, 0.42);
+}
+
+.rvh-grimoire-root[data-paper="nocturne"]
+  button.rvh-inline-spoiler:not([data-revealed="true"]):hover {
+  background: #303d62;
+  border-color: rgba(212, 166, 90, 0.82);
+}
+
+/* ---------- Bottom Page Navigation Bar ---------- */
+.rvh-grimoire-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 1060px;
+  flex-shrink: 0;
+}
+
+.rvh-root button.rvh-grimoire-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-elevated);
+  color: var(--rvh-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-nav-btn:hover:not(:disabled) {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+}
+
+.rvh-root button.rvh-grimoire-nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rvh-grimoire-nav-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--rvh-muted);
+  font-size: 12px;
+}
+
+.rvh-root button.rvh-grimoire-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-elevated);
+  color: var(--rvh-heading);
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-grimoire-nav-pill:hover {
+  border-color: var(--rvh-accent);
+  color: var(--rvh-accent);
+}
+
+.rvh-grimoire-nav-counter {
+  font-family: var(--rvh-font-serif);
+  font-weight: 700;
+  color: var(--rvh-heading);
+}
+
+.rvh-grimoire-nav-hint {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+/* ---------- Single-Page / Narrow Responsive Polish ---------- */
+.rvh-grimoire-root--single .rvh-grimoire-desk {
+  padding: 10px 10px 18px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-cover-stage {
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-cover-3d {
+  width: 268px;
+  height: 378px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-open-stage {
+  height: 100%;
+  min-height: 440px;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-book-assembly {
+  flex: 1 1 0;
+  min-height: 320px;
+  max-height: none;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-nav-bar {
+  max-width: 640px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-topbar {
+  padding: 6px 10px;
+  gap: 6px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-topbar-left,
+.rvh-grimoire-root--single .rvh-grimoire-topbar-right {
+  gap: 5px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-topbar .rvh-seg-btn {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-topbar .rvh-btn--sm {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.rvh-grimoire-root--single .rvh-grimoire-open-note-btn {
+  padding: 4px 7px;
+}
+
+.rvh-root button.rvh-btn.rvh-btn--sm.rvh-grimoire-studio-toggle--active,
+.rvh-root button.rvh-btn.rvh-btn--sm.rvh-grimoire-studio-toggle--active:focus,
+.rvh-root button.rvh-btn.rvh-btn--sm.rvh-grimoire-studio-toggle--active:focus-visible {
+  background: var(--rvh-accent);
+  color: var(--rvh-accent-fg);
+  border-color: var(--rvh-accent);
+}
+
+.rvh-root button.rvh-btn.rvh-btn--sm.rvh-grimoire-studio-toggle--active:hover {
+  filter: brightness(1.08);
+}
+
+
+/* ==========================================================================
+   3-TAB ARCHITECTURE: HISTORY CONTROLS, HUB SUB-NAV & IMMERSIVE VIEWPORT
+   ========================================================================== */
+
+.rvh-history-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--rvh-bg);
+  border: 1px solid var(--rvh-border);
+  flex-shrink: 0;
+}
+
+.rvh-root button.rvh-history-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--rvh-text);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.rvh-root button.rvh-history-btn:hover:not(:disabled) {
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-accent);
+}
+
+.rvh-root button.rvh-history-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rvh-mode-nav {
+  flex-shrink: 0;
+}
+
+/* Secondary Hub Sub-Navigation Bar (Storefront | Characters | Supplements) */
+.rvh-hub-subnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 24px 0;
+  background: var(--rvh-surface);
+  border-bottom: 1px solid var(--rvh-border-subtle);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.rvh-root button.rvh-subnav-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px 9px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--rvh-muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.rvh-root button.rvh-subnav-tab:hover {
+  color: var(--rvh-text);
+  background: var(--rvh-accent-soft);
+}
+
+.rvh-root button.rvh-subnav-tab.rvh-subnav-tab--active {
+  color: var(--rvh-heading);
+  border-bottom-color: var(--rvh-accent);
+  background: color-mix(in srgb, var(--rvh-accent) 10%, transparent);
+}
+
+/* Full-Viewport Immersive Container (Cadernos & Crônica Book View) */
+.rvh-root--immersive {
+  overflow: hidden;
+}
+
+.rvh-main.rvh-main--immersive {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+/* BookReaderView Chronicle CTA Banner */
+.rvh-book-chronicle-cta {
+  margin-top: 22px;
+  padding: 14px 16px;
+  border-radius: var(--rvh-radius-md);
+  border: 1px solid var(--rvh-accent-border);
+  background: linear-gradient(
+    135deg,
+    var(--rvh-accent-soft) 0%,
+    color-mix(in srgb, var(--rvh-surface) 88%, transparent) 100%
+  );
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rvh-book-chronicle-cta-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.rvh-book-chronicle-cta-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--rvh-accent);
+  color: var(--rvh-accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rvh-book-chronicle-cta-copy strong {
+  display: block;
+  font-family: var(--rvh-font-serif);
+  font-size: 0.96rem;
+  color: var(--rvh-heading);
+  margin-bottom: 2px;
+}
+
+.rvh-book-chronicle-cta-copy p {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--rvh-muted);
+}
+
+.rvh-book-chronicle-cta-btn {
+  flex-shrink: 0;
+}
+
+.rvh-main.rvh-main--shelf {
+  padding: 20px 30px 40px;
+}
+
+/* ==========================================================================
+   3D BOOK SHELF VIEW (CADERNOS & CRÔNICA — FULL WIDTH)
+   ========================================================================== */
+
+.rvh-shelf-root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 4px 0 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.rvh-shelf-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rvh-border-subtle);
+}
+
+.rvh-shelf-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rvh-shelf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rvh-accent);
+}
+
+.rvh-shelf-title {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--rvh-heading);
+}
+
+.rvh-shelf-subtitle {
+  margin: 0;
+  max-width: 900px;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  color: var(--rvh-muted);
+  text-wrap: balance;
+}
+
+.rvh-shelf-empty {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0;
+}
+
+.rvh-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(276px, 316px));
+  gap: 30px 28px;
+  align-items: start;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.rvh-shelf-book-card {
+  --rvh-grimoire-cover: #6b3a1e;
+  --rvh-g-metal: #dfba67;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 18px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--rvh-border-subtle);
+  background:
+    radial-gradient(ellipse at 50% 24%, color-mix(in srgb, var(--rvh-accent) 10%, transparent) 0%, transparent 72%),
+    var(--rvh-surface);
+  cursor: pointer;
+  perspective: 1400px;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  outline: none;
+}
+
+.rvh-shelf-book-card[data-corners="gold"] {
+  --rvh-g-metal: #dfba67;
+}
+.rvh-shelf-book-card[data-corners="bronze"] {
+  --rvh-g-metal: #c4844e;
+}
+.rvh-shelf-book-card[data-corners="silver"] {
+  --rvh-g-metal: #cbd3df;
+}
+
+.rvh-shelf-book-card:hover,
+.rvh-shelf-book-card:focus-visible {
+  border-color: var(--rvh-accent);
+  box-shadow: var(--rvh-shadow-md);
+  transform: translateY(-3px);
+}
+
+.rvh-shelf-book-3d {
+  position: relative;
+  width: 232px;
+  height: 328px;
+  border-radius: 6px 13px 13px 6px;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 232, 190, 0.14) 0%, transparent 52%),
+    radial-gradient(circle at 80% 84%, rgba(0, 0, 0, 0.34) 0%, transparent 58%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.22) 100%),
+    var(--rvh-grimoire-cover);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.26),
+    inset -3px 0 8px rgba(0, 0, 0, 0.35),
+    12px 17px 32px rgba(0, 0, 0, 0.44),
+    2px 5px 12px rgba(0, 0, 0, 0.3);
+  transform: rotateY(-6deg);
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease;
+  user-select: none;
+}
+
+.rvh-shelf-book-card--chronicle .rvh-shelf-book-3d {
+  background:
+    radial-gradient(circle at 25% 20%, rgba(255, 232, 184, 0.16) 0%, transparent 54%),
+    linear-gradient(150deg, rgba(16, 12, 10, 0.18) 0%, rgba(0, 0, 0, 0.36) 100%),
+    var(--rvh-grimoire-cover);
+}
+
+.rvh-shelf-book-card:hover .rvh-shelf-book-3d,
+.rvh-shelf-book-card:focus-visible .rvh-shelf-book-3d {
+  transform: rotateY(-14deg) translateY(-6px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.34),
+    inset -3px 0 8px rgba(0, 0, 0, 0.35),
+    18px 24px 42px rgba(0, 0, 0, 0.54),
+    4px 6px 14px rgba(0, 0, 0, 0.36);
+}
+
+.rvh-shelf-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(255, 232, 195, 0.14) 38%,
+    rgba(0, 0, 0, 0.12) 68%,
+    rgba(0, 0, 0, 0.48) 100%
+  );
+  border-right: 1px solid rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 28px 0;
+  z-index: 3;
+}
+
+.rvh-shelf-spine-rib {
+  display: block;
+  height: 5.5px;
+  margin: 0 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 235, 200, 0.24) 0%,
+    rgba(0, 0, 0, 0.12) 55%,
+    rgba(0, 0, 0, 0.44) 100%
+  );
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.32);
+}
+
+.rvh-shelf-page-edges {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  right: -8px;
+  width: 9px;
+  border-radius: 0 3px 3px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f1e2c1 0px,
+    #f1e2c1 1.5px,
+    #c5ad80 1.5px,
+    #c5ad80 3px
+  );
+  box-shadow:
+    inset 2px 0 3px rgba(0, 0, 0, 0.3),
+    2px 3px 8px rgba(0, 0, 0, 0.32);
+  z-index: 1;
+}
+
+.rvh-shelf-ribbon {
+  position: absolute;
+  bottom: -18px;
+  left: 62%;
+  width: 14px;
+  height: 24px;
+  background: linear-gradient(180deg, #9a262c 0%, #6d151b 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.34);
+  z-index: 2;
+}
+
+.rvh-shelf-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  color: var(--rvh-g-metal);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rvh-shelf-corner--tl {
+  top: 5px;
+  left: 28px;
+}
+.rvh-shelf-corner--tr {
+  top: 5px;
+  right: 5px;
+  transform: scaleX(-1);
+}
+.rvh-shelf-corner--bl {
+  bottom: 5px;
+  left: 28px;
+  transform: scaleY(-1);
+}
+.rvh-shelf-corner--br {
+  bottom: 5px;
+  right: 5px;
+  transform: scale(-1, -1);
+}
+
+.rvh-shelf-front {
+  position: relative;
+  height: 100%;
+  padding: 15px 15px 15px 35px;
+  display: flex;
+  flex-direction: column;
+  z-index: 4;
+}
+
+.rvh-shelf-inner-frame {
+  flex: 1;
+  border: 1.3px solid color-mix(in srgb, var(--rvh-g-metal) 58%, transparent);
+  border-radius: 3px 7px 7px 3px;
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 4px color-mix(in srgb, var(--rvh-g-metal) 24%, transparent);
+  padding: 16px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #f4dfae;
+}
+
+.rvh-shelf-edition-line {
+  font-size: 8.2px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--rvh-g-metal) 92%, #fff);
+  opacity: 0.92;
+  max-width: 100%;
+  padding: 0 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-shelf-medallion {
+  margin: 18px 0 14px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--rvh-g-metal) 78%, transparent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 232, 180, 0.18),
+    rgba(0, 0, 0, 0.28)
+  );
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.16),
+    inset 0 2px 5px rgba(0, 0, 0, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rvh-g-metal);
+  flex-shrink: 0;
+}
+
+.rvh-shelf-book-title {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #f6e1b0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-shelf-book-sub {
+  margin: 7px 0 0;
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.32;
+  color: rgba(246, 225, 176, 0.84);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-shelf-book-footer {
+  margin-top: auto;
+  padding-top: 9px;
+  width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--rvh-g-metal) 34%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(246, 225, 176, 0.9);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.rvh-shelf-plinth {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--rvh-border-subtle);
+}
+
+.rvh-shelf-plinth-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.rvh-shelf-plinth-role {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rvh-bg);
+  border: 1px solid var(--rvh-border-subtle);
+  color: var(--rvh-muted);
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.rvh-shelf-plinth-cta {
+  font-weight: 700;
+  color: var(--rvh-accent);
+  transition: transform 140ms ease;
+}
+
+.rvh-shelf-book-card:hover .rvh-shelf-plinth-cta {
+  transform: translateX(2px);
+}
+
+/* ==========================================================================
+   IMMERSIVE GRIMOIRE & CHRONICLE: SLIM BAR, VIEWPORT-LOCKED LARGE BOOK
+   ========================================================================== */
+
+.rvh-grimoire-root--immersive {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.rvh-grimoire-topbar.rvh-grimoire-topbar--slim {
+  padding: 5px 14px;
+  min-height: 42px;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.rvh-grimoire-topbar.rvh-grimoire-topbar--slim::-webkit-scrollbar {
+  display: none;
+}
+
+.rvh-grimoire-topbar--slim .rvh-grimoire-topbar-left,
+.rvh-grimoire-topbar--slim .rvh-grimoire-topbar-right {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.rvh-slim-shelf-btn,
+.rvh-slim-mode-switch {
+  flex-shrink: 0;
+}
+
+/* Desk locks overflow in open-book state so viewport height is nearly 100% dedicated to the book */
+.rvh-grimoire-root--immersive .rvh-grimoire-desk--open {
+  overflow: hidden;
+  padding: 8px 10px 6px;
+  justify-content: center;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-desk--cover {
+  overflow-y: auto;
+  padding: 14px 20px;
+  justify-content: center;
+}
+
+.rvh-grimoire-font-switch {
+  flex-shrink: 0;
+}
+
+.rvh-root .rvh-grimoire-font-switch button.rvh-seg-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+  min-width: 28px;
+}
+
+.rvh-root .rvh-grimoire-font-switch button.rvh-seg-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+/* Responsive large 3D cover on high-res displays (shrinks gracefully when Cover Studio is open) */
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-grimoire-cover-3d {
+  height: clamp(480px, 64vh, 760px);
+  width: auto;
+  aspect-ratio: 0.70;
+}
+
+.rvh-grimoire-cover-stage .rvh-grimoire-cover-3d {
+  animation: rvh-cover-3d-settle 180ms ease-out backwards;
+}
+
+.rvh-grimoire-cover-stage .rvh-cover-art-page-edges {
+  animation: rvh-cover-edges-fade 180ms ease-out both;
+}
+
+@keyframes rvh-cover-3d-settle {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-4deg);
+  }
+}
+
+@keyframes rvh-cover-edges-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rvh-grimoire-cover-stage .rvh-cover-actions {
+  animation: rvh-cover-actions-fade 260ms ease both;
+}
+
+@keyframes rvh-cover-actions-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-spine {
+  width: 36px;
+  padding: 48px 0;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-spine-rib {
+  height: 9px;
+  margin: 0 3px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-corner {
+  width: 44px;
+  height: 44px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art:not(.rvh-cover-art--custom-image)
+  .rvh-cover-art-corner--tl {
+  top: 10px;
+  left: 42px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-corner--tr {
+  top: 10px;
+  right: 10px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art:not(.rvh-cover-art--custom-image)
+  .rvh-cover-art-corner--bl {
+  bottom: 10px;
+  left: 42px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-corner--br {
+  bottom: 10px;
+  right: 10px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-clasp--leather-buckle {
+  width: 64px;
+  height: 32px;
+  padding-left: 10px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-clasp--leather-buckle
+  .rvh-cover-art-clasp-hardware {
+  width: 17px;
+  height: 20px;
+  border-width: 3px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-clasp--brass-lock {
+  width: 38px;
+  height: 56px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-clasp--brass-lock
+  .rvh-cover-art-clasp-hardware {
+  width: 10px;
+  height: 18px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-ribbon {
+  bottom: -26px;
+  width: 22px;
+  height: 34px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-front {
+  padding: 28px 28px 28px 54px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-inner-frame {
+  padding: 34px 26px 24px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-medallion {
+  width: 96px;
+  height: 96px;
+  margin: 0 0 24px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-medallion svg {
+  width: 42px;
+  height: 42px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-title {
+  font-size: clamp(26px, 2.3vw, 34px);
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-subtitle {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single)
+  .rvh-grimoire-cover-stage:not(.rvh-grimoire-cover-stage--with-studio)
+  .rvh-cover-art-footer {
+  padding-top: 14px;
+  font-size: 12px;
+}
+
+/* NEAR-100% VIEWPORT-LOCKED LARGE OPEN BOOK (ZERO SIZE WOBBLE BETWEEN PAGES!) */
+.rvh-grimoire-root--immersive .rvh-grimoire-open-stage {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  gap: 7px;
+  justify-content: center;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-book-assembly {
+  width: min(calc(100% - 8px), calc((100vh - 96px) * 1.40 + 102px));
+  max-width: none;
+  height: calc(100% - 42px);
+  min-height: 400px;
+  max-height: none;
+  flex: 0 0 auto;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-board {
+  width: calc(100% - 102px);
+  max-width: none;
+  height: 100%;
+  flex: 0 0 auto;
+  padding: 11px 12px 13px;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-spread {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Desktop 2-page spread: allow subtle outer-edge 3D perspective lift without slicing,
+   while each individual leaf retains overflow:hidden + crisp rounded corners. */
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single) .rvh-grimoire-spread {
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single) .rvh-grimoire-leaf {
+  background-color: var(--rvh-g-paper-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 62%, var(--rvh-g-paper-edge) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.1),
+    0 3px 12px rgba(0, 0, 0, 0.2);
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single) .rvh-grimoire-leaf--left {
+  border-radius: 4px 0 0 4px;
+}
+
+.rvh-grimoire-root--immersive:not(.rvh-grimoire-root--single) .rvh-grimoire-leaf--right {
+  border-radius: 0 4px 4px 0;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-leaf--left {
+  padding: clamp(22px, 2.4vh, 36px) clamp(32px, 3vw, 58px) 16px clamp(30px, 2.8vw, 54px);
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-leaf--right {
+  padding: clamp(22px, 2.4vh, 36px) clamp(30px, 2.8vw, 54px) 16px clamp(32px, 3vw, 58px);
+}
+
+/* Comfortable, crisp fluid reading typography scaled by A-/A+ (--rvh-g-font-scale) */
+.rvh-grimoire-root--immersive .rvh-grimoire-running-head {
+  font-size: calc(clamp(10.5px, 0.68vw, 12px) * var(--rvh-g-font-scale, 1));
+  margin-bottom: 14px;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-page-footer {
+  font-size: calc(clamp(11.5px, 0.72vw, 13px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-markdown {
+  font-size: calc(clamp(14.5px, 0.98vw, 17.5px) * var(--rvh-g-font-scale, 1));
+  line-height: 1.64;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-markdown h2 {
+  font-size: calc(clamp(17.5px, 1.18vw, 21px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-markdown h3 {
+  font-size: calc(clamp(15.5px, 1.06vw, 19px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-toc-title {
+  font-size: calc(clamp(26px, 1.8vw, 33px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-toc-sec-heading {
+  font-size: calc(clamp(12px, 0.78vw, 14px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-toc-row {
+  font-size: calc(clamp(14px, 0.94vw, 17px) * var(--rvh-g-font-scale, 1));
+  padding: 5px 8px;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-entity-name {
+  font-size: calc(clamp(24px, 1.65vw, 31px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-session-title {
+  font-size: calc(clamp(23px, 1.6vw, 30px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-fact-row {
+  grid-template-columns: 142px minmax(0, 1fr);
+  font-size: calc(clamp(13.5px, 0.9vw, 16px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-fact-row dt {
+  font-size: calc(clamp(12px, 0.8vw, 14px) * var(--rvh-g-font-scale, 1));
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-portrait-btn {
+  max-width: clamp(198px, 14vw, 260px);
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-portrait-img {
+  width: clamp(184px, 13vw, 246px);
+  height: clamp(184px, 13vw, 246px);
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-conn-pill {
+  font-size: calc(clamp(12px, 0.82vw, 14px) * var(--rvh-g-font-scale, 1));
+  padding: 4px 11px;
+}
+
+/* Pixel-aligned bottom bar matching the leather board's exact left & right edges */
+.rvh-grimoire-root--immersive .rvh-grimoire-nav-bar {
+  width: min(calc(100% - 8px), calc((100vh - 96px) * 1.40 + 102px));
+  max-width: none;
+  padding-right: 102px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-nav-hint {
+  opacity: 0.9;
+  color: var(--rvh-text);
+}
+
+/* Single-page responsive mode retains strict viewport locking */
+.rvh-grimoire-root--immersive.rvh-grimoire-root--single
+  .rvh-grimoire-book-assembly {
+  width: min(820px, calc(100% - 8px));
+  height: calc(100% - 72px);
+  min-height: 360px;
+  flex: 0 0 auto;
+}
+
+.rvh-grimoire-root--immersive.rvh-grimoire-root--single
+  .rvh-grimoire-board--single {
+  width: 100%;
+  max-width: 820px;
+  height: 100%;
+  flex: 0 0 auto;
+}
+
+.rvh-grimoire-root--immersive.rvh-grimoire-root--single
+  .rvh-grimoire-leaf--left {
+  padding: 20px 26px 14px 28px;
+}
+
+.rvh-grimoire-root--immersive.rvh-grimoire-root--single .rvh-grimoire-nav-bar {
+  width: min(820px, calc(100% - 8px));
+  max-width: 820px;
+  padding-right: 0;
+}
+
+/* Silent slim scrollbars inside fixed-height leaves */
+.rvh-grimoire-prose-scroll::-webkit-scrollbar,
+.rvh-grimoire-profile-scroll::-webkit-scrollbar,
+.rvh-grimoire-toc-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.rvh-grimoire-prose-scroll::-webkit-scrollbar-thumb,
+.rvh-grimoire-profile-scroll::-webkit-scrollbar-thumb,
+.rvh-grimoire-toc-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--rvh-g-rule) 65%, transparent);
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   CALIBRATED 3D FLIPBOOK STAGE, REAL TWO-SIDED PAGE TURNS & CORNER CURLS
+   ========================================================================== */
+
+/* Dedicated 3D Perspective Stage:
+   - High viewport-proportional perspective (750vw -> ~19200px on 2560p) keeps the spine edge
+     100% glued to y=0 / y=100% (ZERO scaleY spine drop!) while producing a crisp, subtle 3D arc.
+   - No overflow:hidden and no opacity < 1 so child preserve-3d + backface-visibility never flatten. */
+.rvh-grimoire-3d-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  perspective: clamp(12000px, 750vw, 22000px);
+  perspective-origin: 50% 50%;
+}
+
+.rvh-grimoire-flip-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.rvh-grimoire-flip-shadow--next {
+  right: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.11) 36%, transparent 78%);
+  animation: rvh-flip-shadow-next 580ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.rvh-grimoire-flip-shadow--prev {
+  left: 0;
+  background: linear-gradient(270deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.11) 36%, transparent 78%);
+  animation: rvh-flip-shadow-prev 580ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-flip-shadow {
+  left: 0;
+  right: 0;
+  width: 100%;
+}
+
+/* True 3D Double-Sided Turning Sheet (opacity MUST remain 1 throughout!) */
+.rvh-grimoire-root--immersive .rvh-grimoire-flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 12;
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+  transform-style: preserve-3d;
+  backface-visibility: visible;
+  opacity: 1;
+  will-change: transform;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-flip-leaf--next {
+  left: 50%;
+  right: auto;
+  transform-origin: left center;
+  animation: rvh-page-turn-next-3d 580ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-flip-leaf--prev {
+  left: 0;
+  right: auto;
+  transform-origin: right center;
+  animation: rvh-page-turn-prev-3d 580ms cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.rvh-grimoire-root--immersive .rvh-grimoire-board--single .rvh-grimoire-flip-leaf {
+  width: 100%;
+  left: 0;
+  right: 0;
+  transform-origin: left center;
+}
+
+.rvh-grimoire-root--immersive
+  .rvh-grimoire-board--single
+  .rvh-grimoire-flip-leaf--prev {
+  animation: rvh-page-turn-prev-single-3d 580ms cubic-bezier(0.32, 0.08, 0.22, 1)
+    forwards;
+}
+
+/* Front & Back Real-Content Faces (inherits exact .rvh-grimoire-leaf--left / --right padding!) */
+.rvh-flip-face {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background-color: var(--rvh-g-paper-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 62%, var(--rvh-g-paper-edge) 100%);
+  color: var(--rvh-g-ink);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rvh-flip-face--front {
+  transform: rotateY(0deg) translateZ(0.5px);
+}
+
+.rvh-flip-face--back {
+  transform: rotateY(180deg) translateZ(0.5px);
+}
+
+.rvh-flip-face.rvh-grimoire-leaf--right {
+  border-radius: 0 4px 4px 0;
+  box-shadow:
+    inset 22px 0 28px -14px var(--rvh-g-gutter-dark),
+    -2px 0 18px rgba(0, 0, 0, 0.16);
+}
+
+.rvh-flip-face.rvh-grimoire-leaf--left {
+  border-radius: 4px 0 0 4px;
+  box-shadow:
+    inset -22px 0 28px -14px var(--rvh-g-gutter-dark),
+    2px 0 18px rgba(0, 0, 0, 0.16);
+}
+
+.rvh-flip-face--blank-back {
+  background-color: var(--rvh-g-paper-edge);
+  box-shadow: inset -18px 0 28px -10px var(--rvh-g-gutter-dark);
+}
+
+/* Subtle dynamic specular paper lighting: 0 at rest (0% & 100%) so start/end match static leaves 100% */
+.rvh-flip-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+}
+
+.rvh-flip-sheen--front {
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.12) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+  animation: rvh-flip-sheen-front 580ms ease forwards;
+}
+
+.rvh-flip-sheen--back {
+  background: linear-gradient(
+    270deg,
+    rgba(0, 0, 0, 0.12) 0%,
+    rgba(255, 255, 255, 0.16) 38%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+  animation: rvh-flip-sheen-back 580ms ease forwards;
+}
+
+@keyframes rvh-flip-sheen-front {
+  0% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.65;
+  }
+  52%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rvh-flip-sheen-back {
+  0%,
+  46% {
+    opacity: 0;
+  }
+  64% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* PURE rotateY (NO scaleY!): spine top & bottom stay 100% glued to the book binding! */
+@keyframes rvh-page-turn-next-3d {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes rvh-page-turn-prev-3d {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes rvh-page-turn-prev-single-3d {
+  0% {
+    transform: rotateY(-180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes rvh-flip-shadow-next {
+  0% {
+    opacity: 0.68;
+    transform: scaleX(0.28);
+    transform-origin: left center;
+  }
+  42% {
+    opacity: 0.56;
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.08);
+    transform-origin: left center;
+  }
+}
+
+@keyframes rvh-flip-shadow-prev {
+  0% {
+    opacity: 0.68;
+    transform: scaleX(0.28);
+    transform-origin: right center;
+  }
+  42% {
+    opacity: 0.56;
+    transform: scaleX(1);
+    transform-origin: right center;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.08);
+    transform-origin: right center;
+  }
+}
+
+/* Tactile Edge Hotspots + Subtle Page-Corner Curl on Hover */
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn {
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  width: 34px;
+  transform: none;
+  border-radius: 0;
+  padding: 0;
+  opacity: 0.22;
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn--prev {
+  left: 0;
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn--next {
+  right: 0;
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn:hover {
+  opacity: 1;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--rvh-g-pill-bg) 75%, transparent),
+    transparent
+  );
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn--next:hover {
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--rvh-g-pill-bg) 75%, transparent),
+    transparent
+  );
+}
+
+.rvh-grimoire-corner-curl {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.rvh-grimoire-corner-curl--next {
+  right: 0;
+  background: linear-gradient(
+    135deg,
+    var(--rvh-g-paper-bg) 0%,
+    color-mix(in srgb, var(--rvh-g-paper-bg) 72%, #000 28%) 48%,
+    rgba(0, 0, 0, 0.24) 51%,
+    transparent 52%
+  );
+  border-top-left-radius: 6px;
+  box-shadow: -4px -4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.rvh-grimoire-corner-curl--prev {
+  left: 0;
+  background: linear-gradient(
+    225deg,
+    var(--rvh-g-paper-bg) 0%,
+    color-mix(in srgb, var(--rvh-g-paper-bg) 72%, #000 28%) 48%,
+    rgba(0, 0, 0, 0.24) 51%,
+    transparent 52%
+  );
+  border-top-right-radius: 6px;
+  box-shadow: 4px -4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.rvh-grimoire-root--immersive button.rvh-grimoire-edge-btn:hover .rvh-grimoire-corner-curl {
+  width: 34px;
+  height: 34px;
+  opacity: 0.92;
+}
+
+/* ==========================================================================
+   VIVID-STYLE CONTINUOUS 3D COVER-OPEN (~1050ms) & COVER-CLOSE (~960ms)
+   - Book smoothly zooms & glides from dead-center closed cover to full-screen spread
+     while swinging the hardcover open in one fluid motion (ZERO dark empty left wall!).
+   ========================================================================== */
+
+/* Split the leather board into two seamless halves during 2-page cover open/close
+   so the left half stays 100% transparent (pure dark desk) until the cover crosses -90deg! */
+.rvh-grimoire-board--cover-opening,
+.rvh-grimoire-board--cover-closing {
+  background: transparent;
+  box-shadow: none;
+  will-change: transform;
+}
+
+.rvh-grimoire-board--cover-opening > .rvh-grimoire-edge-stack,
+.rvh-grimoire-board--cover-opening > .rvh-grimoire-spread,
+.rvh-grimoire-board--cover-closing > .rvh-grimoire-edge-stack,
+.rvh-grimoire-board--cover-closing > .rvh-grimoire-spread {
+  position: relative;
+  z-index: 1;
+}
+
+.rvh-grimoire-board--cover-opening::before,
+.rvh-grimoire-board--cover-opening::after,
+.rvh-grimoire-board--cover-closing::before,
+.rvh-grimoire-board--cover-closing::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.14) 0%, rgba(0, 0, 0, 0.24) 100%),
+    var(--rvh-grimoire-cover);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 240, 210, 0.28),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.42),
+    0 20px 50px rgba(0, 0, 0, 0.44),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+.rvh-grimoire-board--cover-opening::before,
+.rvh-grimoire-board--cover-closing::before {
+  left: 0;
+  border-radius: 12px 0 0 12px;
+}
+
+.rvh-grimoire-board--cover-opening::after,
+.rvh-grimoire-board--cover-closing::after {
+  right: 0;
+  border-radius: 0 12px 12px 0;
+}
+
+/* Smooth glide & zoom from center closed cover -> full open spread (and reverse on close) */
+.rvh-grimoire-board--cover-opening {
+  animation: rvh-board-glide-open 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rvh-grimoire-board--cover-closing {
+  animation: rvh-board-glide-close 760ms cubic-bezier(0.25, 0.08, 0.25, 1) both;
+}
+
+/* Left half leather board + left edge stack materialize only AFTER cover crosses -90deg */
+.rvh-grimoire-board--cover-opening::before,
+.rvh-grimoire-board--cover-opening > .rvh-grimoire-edge-stack--left {
+  animation: rvh-left-half-appear 1050ms ease both;
+}
+
+.rvh-grimoire-board--cover-closing::before,
+.rvh-grimoire-board--cover-closing > .rvh-grimoire-edge-stack--left {
+  animation: rvh-left-half-vanish 760ms ease both;
+}
+
+/* Keep ONLY the static left leaf invisible while the swinging cover's back face carries the real page */
+.rvh-grimoire-board--cover-opening > .rvh-grimoire-spread > .rvh-grimoire-leaf--left {
+  animation: rvh-static-left-handoff-open 1050ms linear both;
+}
+
+.rvh-grimoire-board--cover-closing > .rvh-grimoire-spread > .rvh-grimoire-leaf--left {
+  opacity: 0;
+}
+
+/* Hide side turn arrows while the hardcover is opening or closing */
+.rvh-grimoire-open-stage--opening .rvh-grimoire-edge-btn,
+.rvh-grimoire-open-stage--closing .rvh-grimoire-edge-btn {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* Restrict paper grain overlay to right half until cover unfolds */
+.rvh-grimoire-board--cover-opening .rvh-grimoire-paper-grain,
+.rvh-grimoire-board--cover-closing .rvh-grimoire-paper-grain {
+  left: 50%;
+}
+
+/* Center gutter fades in naturally once the cover opens past -90deg */
+.rvh-grimoire-board--cover-opening .rvh-grimoire-gutter {
+  animation: rvh-gutter-fade-in 1050ms ease both;
+}
+
+.rvh-grimoire-board--cover-closing .rvh-grimoire-gutter {
+  animation: rvh-gutter-fade-out 760ms ease both;
+}
+
+/* Single-page fallback gentle scale settle */
+.rvh-grimoire-open-stage--opening:not(.rvh-grimoire-open-stage--cover-2p)
+  .rvh-grimoire-board {
+  animation: rvh-board-settle-open-single 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Sticky tabs & bottom bar reveal softly after the book settles open (and tuck away on close) */
+.rvh-grimoire-open-stage--opening .rvh-grimoire-sticky-tab {
+  animation: rvh-tab-stagger-reveal 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(560ms + var(--rvh-tab-idx, 0) * 32ms);
+}
+
+.rvh-grimoire-open-stage--closing .rvh-grimoire-sticky-tabs {
+  animation: rvh-chrome-fade-out 240ms ease forwards;
+}
+
+.rvh-grimoire-open-stage--opening .rvh-grimoire-nav-bar {
+  animation: rvh-nav-fade-in 520ms ease 420ms both;
+}
+
+.rvh-grimoire-open-stage--closing .rvh-grimoire-nav-bar {
+  animation: rvh-chrome-fade-out 220ms ease forwards;
+}
+
+.rvh-grimoire-cover-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.54) 0%,
+    rgba(0, 0, 0, 0.28) 44%,
+    rgba(0, 0, 0, 0.06) 84%,
+    transparent 100%
+  );
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-cover-shadow {
+  left: 0;
+  width: 100%;
+}
+
+.rvh-grimoire-cover-shadow--opening {
+  animation: rvh-cover-shadow-open 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rvh-grimoire-cover-shadow--closing {
+  animation: rvh-cover-shadow-close 760ms cubic-bezier(0.42, 0.0, 0.24, 1) forwards;
+}
+
+/* Cover Swing Container: opacity MUST stay 1 at all keyframes so backface-visibility works! */
+.rvh-grimoire-cover-swing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  z-index: 14;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  backface-visibility: visible;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  will-change: transform;
+}
+
+.rvh-grimoire-board--single .rvh-grimoire-cover-swing {
+  left: 0;
+  width: 100%;
+}
+
+.rvh-grimoire-cover-swing--opening {
+  animation: rvh-cover-swing-open 1050ms cubic-bezier(0.38, 0.04, 0.22, 1) forwards;
+}
+
+.rvh-grimoire-cover-swing--closing {
+  animation: rvh-cover-swing-close 760ms cubic-bezier(0.42, 0.0, 0.24, 1) forwards;
+}
+
+.rvh-cover-swing-face {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 0 12px 12px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Outer Hardcover Front Face — hosts unified <GrimoireCoverArt variant="swing" />
+   Overhangs the open board's padding (-11px top, -13px bottom, -21px right) so custom cover
+   artwork reaches flush to the physical book edges with ZERO brown board strip peeking around! */
+.rvh-cover-swing-face--front {
+  transform: rotateY(0deg) translateZ(0.5px);
+  top: -11px;
+  bottom: -13px;
+  left: 0;
+  right: -21px;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  border-radius: 6px 12px 12px 6px;
+  box-shadow: 12px 0 32px rgba(0, 0, 0, 0.42);
+}
+
+.rvh-grimoire-board--single .rvh-cover-swing-face--front {
+  top: -9px;
+  bottom: -11px;
+  left: -10px;
+  right: -19px;
+}
+
+/* Specular sheen only peaks gently mid-swing (0 at 0% & 100%) and stays off on custom artwork
+   so the user's cover colors never wash out or shift tone during open/close! */
+.rvh-cover-swing-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(255, 240, 204, 0.16) 46%,
+    rgba(255, 248, 224, 0.05) 58%,
+    transparent 76%
+  );
+  animation: rvh-cover-sheen-pulse 1050ms ease forwards;
+}
+
+.rvh-cover-art--custom-image .rvh-cover-swing-sheen {
+  display: none;
+}
+
+@keyframes rvh-cover-sheen-pulse {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.72;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.rvh-cover-swing-spine-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.48) 0%,
+    rgba(255, 232, 195, 0.12) 45%,
+    rgba(0, 0, 0, 0.42) 100%
+  );
+  border-right: 1px solid rgba(0, 0, 0, 0.36);
+}
+
+.rvh-cover-swing-corner {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  color: var(--rvh-g-metal);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  z-index: 3;
+}
+
+.rvh-cover-swing-corner--tl {
+  top: 10px;
+  left: 32px;
+}
+.rvh-cover-swing-corner--tr {
+  top: 10px;
+  right: 10px;
+  transform: scaleX(-1);
+}
+.rvh-cover-swing-corner--bl {
+  bottom: 10px;
+  left: 32px;
+  transform: scaleY(-1);
+}
+.rvh-cover-swing-corner--br {
+  bottom: 10px;
+  right: 10px;
+  transform: scale(-1, -1);
+}
+
+.rvh-cover-swing-frame {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  border: 1.5px solid color-mix(in srgb, var(--rvh-g-metal) 60%, transparent);
+  border-radius: 4px 8px 8px 4px;
+  box-shadow:
+    inset 0 0 0 4px rgba(0, 0, 0, 0.16),
+    inset 0 0 0 5px color-mix(in srgb, var(--rvh-g-metal) 22%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 26px;
+  text-align: center;
+}
+
+.rvh-cover-swing-system {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--rvh-g-metal) 92%, #fff);
+  opacity: 0.9;
+}
+
+.rvh-cover-swing-emblem {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 1.8px solid color-mix(in srgb, var(--rvh-g-metal) 78%, transparent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 232, 180, 0.2),
+    rgba(0, 0, 0, 0.28)
+  );
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rvh-g-metal);
+}
+
+.rvh-cover-swing-title {
+  font-family: var(--rvh-font-serif);
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 700;
+  color: #f6e1b0;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.62);
+}
+
+/* Inner Marbled Endpaper Back Face (Single-Page fallback) */
+.rvh-cover-swing-face--back {
+  transform: rotateY(180deg) translateZ(0.5px);
+  padding: 20px;
+  border-radius: 9px 0 0 9px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(223, 186, 103, 0.05) 0px,
+      rgba(223, 186, 103, 0.05) 10px,
+      transparent 10px,
+      transparent 20px
+    ),
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--rvh-grimoire-cover) 35%, #2b1d14) 0%, #17100c 100%);
+  border: 6px solid var(--rvh-grimoire-cover);
+  box-shadow:
+    inset -18px 0 28px rgba(0, 0, 0, 0.48),
+    -12px 0 32px rgba(0, 0, 0, 0.42);
+}
+
+/* Desktop Cover Back Face: renders the REAL left page (e.g. Sumário i) seamlessly! */
+.rvh-grimoire-root--immersive .rvh-cover-swing-face--back.rvh-cover-swing-face--paper {
+  transform: rotateY(180deg) translateZ(0.5px);
+  border: none;
+  border-radius: 4px 0 0 4px;
+  background-color: var(--rvh-g-paper-bg);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 62%, var(--rvh-g-paper-edge) 100%);
+  color: var(--rvh-g-ink);
+  box-shadow:
+    inset -22px 0 28px -14px var(--rvh-g-gutter-dark),
+    2px 0 18px rgba(0, 0, 0, 0.16);
+}
+
+.rvh-cover-swing-face--paper .rvh-flip-sheen--back {
+  animation-duration: 1050ms;
+}
+
+.rvh-cover-endpaper-frame {
+  flex: 1;
+  border: 1px solid color-mix(in srgb, var(--rvh-g-metal) 40%, transparent);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: color-mix(in srgb, var(--rvh-g-metal) 72%, #fff);
+  opacity: 0.72;
+}
+
+.rvh-cover-endpaper-crest {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--rvh-g-metal) 52%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rvh-cover-endpaper-exlibris {
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+/* PURE rotateY (ZERO opacity change, ZERO scaleY drop!) + gentle weighted anticipation */
+@keyframes rvh-cover-swing-open {
+  0% {
+    transform: rotateY(0deg);
+  }
+  12% {
+    transform: rotateY(-4deg);
+  }
+  56% {
+    transform: rotateY(-92deg);
+  }
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes rvh-cover-swing-close {
+  0% {
+    transform: rotateY(-180deg);
+  }
+  48% {
+    transform: rotateY(-90deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes rvh-board-glide-open {
+  0% {
+    transform: translate(47px, -11px) scale(0.616) translateX(-25%);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1) translateX(0%);
+  }
+}
+
+@keyframes rvh-board-glide-close {
+  0% {
+    transform: translate(0px, 0px) scale(1) translateX(0%);
+  }
+  100% {
+    transform: translate(47px, -11px) scale(0.616) translateX(-25%);
+  }
+}
+
+@keyframes rvh-left-half-appear {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  90%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rvh-left-half-vanish {
+  0%,
+  10% {
+    opacity: 1;
+  }
+  34%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rvh-static-left-handoff-open {
+  0%,
+  96% {
+    opacity: 0;
+  }
+  98%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rvh-cover-shadow-open {
+  0%,
+  10% {
+    opacity: 0.88;
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+  52% {
+    opacity: 0.54;
+    transform: scaleX(0.54);
+    transform-origin: left center;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.04);
+    transform-origin: left center;
+  }
+}
+
+@keyframes rvh-cover-shadow-close {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.04);
+    transform-origin: left center;
+  }
+  48% {
+    opacity: 0.54;
+    transform: scaleX(0.54);
+    transform-origin: left center;
+  }
+  100% {
+    opacity: 0.88;
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+}
+
+@keyframes rvh-board-settle-open-single {
+  0% {
+    transform: scale(0.84) translateY(10px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes rvh-tab-stagger-reveal {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes rvh-nav-fade-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rvh-chrome-fade-out {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rvh-gutter-fade-in {
+  0%,
+  48% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rvh-gutter-fade-out {
+  0% {
+    opacity: 1;
+  }
+  48%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   LITERARY CHRONICLE TYPOGRAPHY & NOTEBOOK CROSS-LINK
+   ========================================================================== */
+
+.rvh-chronicle-running-head {
+  letter-spacing: 0.16em;
+  font-size: calc(clamp(10px, 0.66vw, 11.5px) * var(--rvh-g-font-scale, 1));
+  opacity: 0.88;
+}
+
+.rvh-chronicle-chapter-header {
+  text-align: center;
+  margin: 6px 0 22px;
+}
+
+.rvh-chronicle-chapter-num {
+  display: inline-block;
+  font-family: var(--rvh-font-serif);
+  font-size: calc(clamp(11.5px, 0.78vw, 13.5px) * var(--rvh-g-font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--rvh-g-muted);
+}
+
+.rvh-chronicle-chapter-title {
+  margin: 8px 0 8px;
+  font-family: var(--rvh-font-serif);
+  font-size: calc(clamp(26px, 2vw, 35px) * var(--rvh-g-font-scale, 1));
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: 0.015em;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-chronicle-chapter-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: calc(clamp(12.5px, 0.84vw, 14.5px) * var(--rvh-g-font-scale, 1));
+  color: var(--rvh-g-muted);
+  margin-bottom: 12px;
+}
+
+.rvh-chronicle-ornament {
+  margin-top: 2px;
+}
+
+.rvh-chronicle-markdown {
+  font-family: var(--rvh-font-serif);
+  font-size: calc(clamp(15.5px, 1.08vw, 19px) * var(--rvh-g-font-scale, 1));
+  line-height: 1.76;
+  text-align: justify;
+  hyphens: auto;
+  color: var(--rvh-g-ink);
+}
+
+.rvh-chronicle-markdown p {
+  margin: 0 0 0.9em;
+}
+
+.rvh-chronicle-markdown p + p {
+  text-indent: 1.5em;
+}
+
+/* Classic illuminated drop cap on Chapter Opener's first paragraph */
+.rvh-chronicle-opener
+  .rvh-chronicle-markdown
+  > p:first-of-type::first-letter {
+  float: left;
+  font-family: var(--rvh-font-serif);
+  font-size: 3.25em;
+  line-height: 0.82;
+  font-weight: 700;
+  padding: 6px 11px 2px 0;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-chronicle-markdown a.internal-link {
+  color: var(--rvh-g-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rvh-g-link) 55%, transparent);
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.rvh-chronicle-markdown a.internal-link:hover {
+  color: var(--rvh-g-link);
+  text-decoration-style: solid;
+}
+
+/* Chronicle Chapter TOC Row */
+.rvh-root button.rvh-grimoire-toc-row--chapter {
+  padding: 6px 8px;
+  font-size: 14px;
+}
+
+.rvh-chronicle-toc-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rvh-chronicle-toc-chap {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rvh-g-heading);
+  flex-shrink: 0;
+}
+
+.rvh-chronicle-toc-sep {
+  color: var(--rvh-g-muted);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.rvh-chronicle-toc-meta {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--rvh-g-muted);
+  flex-shrink: 0;
+}
+
+.rvh-chronicle-empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 16px;
+}
+
+.rvh-chronicle-empty-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rvh-g-rule);
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-heading);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rvh-chronicle-empty-state h3 {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 18px;
+  color: var(--rvh-g-heading);
+}
+
+.rvh-chronicle-empty-state p {
+  margin: 0 0 6px;
+  max-width: 310px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rvh-g-muted);
+}
+
+/* Notebook -> Chronicle subtle literary link at end of session */
+.rvh-grimoire-chronicle-link-wrap {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--rvh-g-rule) 75%, transparent);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rvh-root button.rvh-grimoire-chronicle-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--rvh-g-pill-border);
+  background: var(--rvh-g-pill-bg);
+  color: var(--rvh-g-heading);
+  font-family: var(--rvh-font-serif);
+  font-size: 12px;
+  font-weight: 700;
+  font-style: italic;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.rvh-root button.rvh-grimoire-chronicle-link:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rvh-grimoire-open-stage--opening .rvh-grimoire-board,
+  .rvh-grimoire-board--cover-opening,
+  .rvh-grimoire-board--cover-closing,
+  .rvh-grimoire-board--cover-opening::before,
+  .rvh-grimoire-board--cover-closing::before,
+  .rvh-grimoire-board--cover-opening > .rvh-grimoire-edge-stack--left,
+  .rvh-grimoire-board--cover-closing > .rvh-grimoire-edge-stack--left,
+  .rvh-grimoire-board--cover-opening > .rvh-grimoire-spread > .rvh-grimoire-leaf--left,
+  .rvh-grimoire-board--cover-opening .rvh-grimoire-gutter,
+  .rvh-grimoire-board--cover-closing .rvh-grimoire-gutter,
+  .rvh-grimoire-open-stage--opening .rvh-grimoire-sticky-tab,
+  .rvh-grimoire-open-stage--closing .rvh-grimoire-sticky-tabs,
+  .rvh-grimoire-open-stage--opening .rvh-grimoire-nav-bar,
+  .rvh-grimoire-open-stage--closing .rvh-grimoire-nav-bar,
+  .rvh-grimoire-cover-stage .rvh-grimoire-cover-3d,
+  .rvh-grimoire-cover-stage .rvh-cover-art-page-edges,
+  .rvh-grimoire-cover-stage .rvh-cover-actions,
+  .rvh-grimoire-cover-swing--opening,
+  .rvh-grimoire-cover-swing--closing,
+  .rvh-grimoire-cover-shadow--opening,
+  .rvh-grimoire-cover-shadow--closing,
+  .rvh-grimoire-flip-leaf--next,
+  .rvh-grimoire-flip-leaf--prev,
+  .rvh-grimoire-flip-shadow--next,
+  .rvh-grimoire-flip-shadow--prev,
+  .rvh-flip-sheen--front,
+  .rvh-flip-sheen--back {
+    animation: none !important;
+  }
+  .rvh-shelf-book-3d,
+  .rvh-grimoire-corner-curl {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   UNIFIED <GrimoireCoverArt /> (SHELF, CLOSED 3D COVER & ANIMATED FRONT FACE)
+   ========================================================================== */
+
+.rvh-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rvh-hidden-file-input {
+  display: none !important;
+}
+
+.rvh-cover-art {
+  --rvh-g-metal: #dfba67;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  user-select: none;
+}
+
+.rvh-cover-art[data-corners="gold"] {
+  --rvh-g-metal: #dfba67;
+}
+.rvh-cover-art[data-corners="bronze"] {
+  --rvh-g-metal: #c4844e;
+}
+.rvh-cover-art[data-corners="silver"] {
+  --rvh-g-metal: #cbd3df;
+}
+
+.rvh-cover-art-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 232, 190, 0.14) 0%, transparent 52%),
+    radial-gradient(circle at 80% 84%, rgba(0, 0, 0, 0.34) 0%, transparent 58%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.22) 100%),
+    var(--rvh-grimoire-cover);
+  z-index: 2;
+}
+
+.rvh-cover-art--chronicle .rvh-cover-art-surface {
+  background:
+    radial-gradient(circle at 25% 20%, rgba(255, 232, 184, 0.16) 0%, transparent 54%),
+    linear-gradient(150deg, rgba(16, 12, 10, 0.18) 0%, rgba(0, 0, 0, 0.36) 100%),
+    var(--rvh-grimoire-cover);
+}
+
+.rvh-cover-art--custom-image .rvh-cover-art-surface,
+.rvh-grimoire-cover-3d--custom-image,
+.rvh-shelf-book-3d--custom-image,
+.rvh-shelf-book-card--chronicle .rvh-shelf-book-3d--custom-image {
+  background: #14110f;
+}
+
+.rvh-cover-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  z-index: 1;
+}
+
+/* Subtle realistic left spine crease/shadow overlay for custom artwork (no brown leather ribs) */
+.rvh-cover-art-img-spine-crease {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.44) 0%,
+    rgba(0, 0, 0, 0.16) 38%,
+    rgba(255, 255, 255, 0.16) 56%,
+    rgba(0, 0, 0, 0.28) 72%,
+    transparent 100%
+  );
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-img-spine-crease {
+  width: 18px;
+}
+
+/* Editorial legibility scrim over custom artwork when coverImageShowText is true */
+.rvh-cover-art-img-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 8, 6, 0.62) 0%,
+    rgba(10, 8, 6, 0.16) 28%,
+    rgba(10, 8, 6, 0.14) 52%,
+    rgba(10, 8, 6, 0.72) 82%,
+    rgba(10, 8, 6, 0.86) 100%
+  );
+}
+
+/* Raised Leather Spine with 4 Ribs — identical on shelf, closed, and swing */
+.rvh-cover-art-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 30px;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(255, 232, 195, 0.14) 36%,
+    rgba(0, 0, 0, 0.12) 68%,
+    rgba(0, 0, 0, 0.48) 100%
+  );
+  border-right: 1px solid rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 36px 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-spine {
+  width: 24px;
+  padding: 28px 0;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-spine {
+  width: 36px;
+  border-radius: 0;
+  padding: 48px 0;
+}
+
+.rvh-cover-art-spine-rib {
+  display: block;
+  height: 7px;
+  margin: 0 2px;
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 235, 200, 0.24) 0%,
+    rgba(0, 0, 0, 0.12) 55%,
+    rgba(0, 0, 0, 0.44) 100%
+  );
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.32);
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-spine-rib {
+  height: 5.5px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-spine-rib {
+  height: 9px;
+  margin: 0 3px;
+}
+
+/* Stacked Gilded Page Edges on Right */
+.rvh-cover-art-page-edges {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  right: -9px;
+  width: 10px;
+  border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f1e2c1 0px,
+    #f1e2c1 1.5px,
+    #c5ad80 1.5px,
+    #c5ad80 3px
+  );
+  box-shadow:
+    inset 2px 0 3px rgba(0, 0, 0, 0.3),
+    3px 4px 10px rgba(0, 0, 0, 0.35);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-page-edges {
+  right: -8px;
+  width: 9px;
+}
+
+/* Ornamental Metallic Corners */
+.rvh-cover-art-corner {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  color: var(--rvh-g-metal);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+  z-index: 5;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-corner {
+  width: 26px;
+  height: 26px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-corner {
+  width: 44px;
+  height: 44px;
+}
+
+.rvh-cover-art-corner--tl {
+  top: 6px;
+  left: 34px;
+}
+.rvh-cover-art-corner--tr {
+  top: 6px;
+  right: 6px;
+  transform: scaleX(-1);
+}
+.rvh-cover-art-corner--bl {
+  bottom: 6px;
+  left: 34px;
+  transform: scaleY(-1);
+}
+.rvh-cover-art-corner--br {
+  bottom: 6px;
+  right: 6px;
+  transform: scale(-1, -1);
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-corner--tl,
+.rvh-cover-art--shelf .rvh-cover-art-corner--bl {
+  left: 28px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-corner--tl {
+  top: 10px;
+  left: 42px;
+}
+.rvh-cover-art--swing .rvh-cover-art-corner--tr {
+  top: 10px;
+  right: 10px;
+}
+.rvh-cover-art--swing .rvh-cover-art-corner--bl {
+  bottom: 10px;
+  left: 42px;
+}
+.rvh-cover-art--swing .rvh-cover-art-corner--br {
+  bottom: 10px;
+  right: 10px;
+}
+
+/* When custom artwork has fittings enabled, corners sit near the left edge */
+.rvh-cover-art--custom-image .rvh-cover-art-corner--tl,
+.rvh-cover-art--custom-image .rvh-cover-art-corner--bl {
+  left: 10px;
+}
+
+/* Side Clasp / Buckle / Ribbon */
+.rvh-cover-art-clasp {
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-clasp {
+  right: -10px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-clasp {
+  right: -12px;
+}
+
+.rvh-cover-art-clasp--leather-buckle {
+  width: 54px;
+  height: 26px;
+  border-radius: 6px 8px 8px 6px;
+  background:
+    linear-gradient(180deg, rgba(255, 232, 195, 0.14), rgba(0, 0, 0, 0.36)),
+    var(--rvh-grimoire-cover);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 8px;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-clasp--leather-buckle {
+  width: 40px;
+  height: 20px;
+  padding-left: 6px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-clasp--leather-buckle {
+  width: 64px;
+  height: 32px;
+  padding-left: 10px;
+}
+
+.rvh-cover-art--swing
+  .rvh-cover-art-clasp--leather-buckle
+  .rvh-cover-art-clasp-hardware {
+  width: 17px;
+  height: 20px;
+  border-width: 3px;
+}
+
+.rvh-cover-art-clasp--leather-buckle .rvh-cover-art-clasp-hardware {
+  width: 14px;
+  height: 16px;
+  border-radius: 3px;
+  border: 2.5px solid var(--rvh-g-metal);
+  box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+.rvh-cover-art--shelf
+  .rvh-cover-art-clasp--leather-buckle
+  .rvh-cover-art-clasp-hardware {
+  width: 10px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.rvh-cover-art-clasp--brass-lock {
+  width: 30px;
+  height: 44px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #f0d38a 0%, #b58335 60%, #7d541c 100%);
+  border: 1px solid rgba(40, 22, 8, 0.6);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-clasp--brass-lock {
+  width: 22px;
+  height: 34px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-clasp--brass-lock {
+  width: 38px;
+  height: 56px;
+}
+
+.rvh-cover-art-clasp--brass-lock .rvh-cover-art-clasp-hardware {
+  width: 8px;
+  height: 14px;
+  border-radius: 4px;
+  background: rgba(34, 18, 6, 0.65);
+}
+
+.rvh-cover-art--swing
+  .rvh-cover-art-clasp--brass-lock
+  .rvh-cover-art-clasp-hardware {
+  width: 10px;
+  height: 18px;
+}
+
+.rvh-cover-art-ribbon {
+  position: absolute;
+  bottom: -24px;
+  left: 62%;
+  width: 18px;
+  height: 30px;
+  background: linear-gradient(180deg, #9a262c 0%, #6d151b 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-ribbon {
+  bottom: -18px;
+  width: 14px;
+  height: 24px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-ribbon {
+  bottom: -22px;
+  width: 22px;
+  height: 34px;
+}
+
+/* Front Cover Typography & Foil Frame */
+.rvh-cover-art-front {
+  position: relative;
+  height: 100%;
+  padding: 20px 20px 20px 46px;
+  display: flex;
+  flex-direction: column;
+  z-index: 4;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-front {
+  padding: 15px 15px 15px 35px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-front {
+  padding: 28px 28px 28px 54px;
+}
+
+.rvh-cover-art-front--overlay {
+  padding: 22px 22px 20px 26px !important;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-front--overlay {
+  padding: 16px 14px 14px 18px !important;
+}
+
+.rvh-cover-art-inner-frame {
+  flex: 1;
+  border: 1.5px solid color-mix(in srgb, var(--rvh-g-metal) 58%, transparent);
+  border-radius: 4px 8px 8px 4px;
+  box-shadow:
+    inset 0 0 0 4px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 5px color-mix(in srgb, var(--rvh-g-metal) 26%, transparent);
+  padding: 24px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #f4dfae;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-inner-frame {
+  border-width: 1.3px;
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 4px color-mix(in srgb, var(--rvh-g-metal) 24%, transparent);
+  padding: 16px 12px 12px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-inner-frame {
+  padding: 34px 26px 24px;
+}
+
+.rvh-cover-art-inner-frame--overlay {
+  border: none !important;
+  box-shadow: none !important;
+  padding: 4px 4px 2px !important;
+  justify-content: space-between;
+}
+
+.rvh-cover-art-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--rvh-g-metal) 92%, #fff);
+  opacity: 0.92;
+  max-width: 100%;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-eyebrow {
+  font-size: 8.2px;
+  letter-spacing: 0.09em;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+
+.rvh-cover-art-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: auto 0;
+  padding-bottom: 6%;
+}
+
+.rvh-cover-art-inner-frame--overlay .rvh-cover-art-center {
+  margin: auto 0 8px;
+  padding-bottom: 0;
+}
+
+.rvh-cover-art-medallion {
+  margin: 0 0 20px;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 1.8px solid color-mix(in srgb, var(--rvh-g-metal) 78%, transparent);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(255, 232, 180, 0.18),
+    rgba(0, 0, 0, 0.28)
+  );
+  box-shadow:
+    0 0 0 4px rgba(0, 0, 0, 0.16),
+    inset 0 2px 6px rgba(0, 0, 0, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rvh-g-metal);
+  flex-shrink: 0;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-medallion {
+  margin: 0 0 14px;
+  width: 60px;
+  height: 60px;
+  border-width: 1.5px;
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.16),
+    inset 0 2px 5px rgba(0, 0, 0, 0.36);
+}
+
+.rvh-cover-art--swing .rvh-cover-art-medallion {
+  margin: 0 0 24px;
+  width: 96px;
+  height: 96px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-medallion svg {
+  width: 42px;
+  height: 42px;
+}
+
+.rvh-cover-art-title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.rvh-cover-art-inner-frame--overlay .rvh-cover-art-title-block {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.rvh-cover-art-title {
+  margin: 0;
+  font-family: var(--rvh-font-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: #f6e1b0;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.78),
+    0 0 18px rgba(223, 186, 103, 0.18);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-title {
+  font-size: 18px;
+  line-height: 1.22;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-title {
+  font-size: clamp(26px, 2.3vw, 34px);
+}
+
+.rvh-cover-art-subtitle {
+  margin: 10px 0 0;
+  font-family: var(--rvh-font-serif);
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.32;
+  color: rgba(246, 225, 176, 0.88);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-subtitle {
+  margin-top: 7px;
+  font-size: 12px;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-subtitle {
+  margin-top: 12px;
+  font-size: 15px;
+}
+
+.rvh-cover-art-footer {
+  margin-top: 0;
+  padding-top: 12px;
+  width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--rvh-g-metal) 36%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(246, 225, 176, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+}
+
+.rvh-cover-art-inner-frame--overlay .rvh-cover-art-footer {
+  margin-top: 0;
+  padding-top: 8px;
+  border-top-color: rgba(246, 225, 176, 0.32);
+}
+
+.rvh-cover-art--shelf .rvh-cover-art-footer {
+  padding-top: 9px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.rvh-cover-art--swing .rvh-cover-art-footer {
+  padding-top: 14px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   CHARACTERS-FIRST SHELF SWITCHER & GLOBAL CHARACTERS 3D JOURNAL CTA
+   ========================================================================== */
+
+.rvh-shelf-switcher {
+  flex-shrink: 0;
+  align-self: flex-end;
+}
+
+.rvh-root button.rvh-shelf-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.rvh-shelf-switch-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rvh-text) 10%, transparent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.rvh-seg-btn--active .rvh-shelf-switch-count {
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--rvh-accent-fg);
+}
+
+.rvh-shelf-plinth-role--mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--rvh-accent-soft);
+  border-color: var(--rvh-accent-border);
+  color: var(--rvh-accent);
+}
+
+.rvh-pc-card-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rvh-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.rvh-root button.rvh-pc-journal-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   ENHANCED COVER STUDIO — CUSTOM COVER ART, VAULT PICKER & TOGGLES
+   ========================================================================== */
+
+.rvh-cover-studio {
+  max-height: calc(100vh - 110px);
+}
+
+.rvh-studio-cover-art-section {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rvh-border-subtle);
+}
+
+.rvh-studio-cover-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid var(--rvh-accent-border);
+  background: var(--rvh-accent-soft);
+}
+
+.rvh-studio-cover-thumb {
+  width: 44px;
+  height: 60px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--rvh-surface);
+  border: 1px solid var(--rvh-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--rvh-muted);
+}
+
+.rvh-studio-cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rvh-studio-cover-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rvh-studio-cover-path {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--rvh-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rvh-root button.rvh-studio-clear-cover-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-elevated);
+  color: var(--rvh-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-studio-clear-cover-btn:hover {
+  border-color: var(--rvh-accent);
+  color: var(--rvh-accent);
+}
+
+.rvh-studio-cover-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rvh-root button.rvh-studio-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.rvh-root button.rvh-studio-action-btn:hover {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+}
+
+.rvh-root button.rvh-studio-action-btn--primary {
+  background: var(--rvh-accent);
+  border-color: var(--rvh-accent);
+  color: var(--rvh-accent-fg);
+}
+
+.rvh-root button.rvh-studio-action-btn--primary:hover {
+  filter: brightness(1.06);
+  background: var(--rvh-accent);
+}
+
+.rvh-root button.rvh-studio-action-btn--active {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-accent);
+}
+
+.rvh-studio-vault-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 9px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-bg);
+}
+
+.rvh-studio-vault-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--rvh-border);
+  background: var(--rvh-surface);
+  color: var(--rvh-muted);
+}
+
+.rvh-studio-vault-search input {
+  border: none;
+  background: transparent;
+  color: var(--rvh-text);
+  font-size: 11.5px;
+  width: 100%;
+  outline: none;
+  padding: 2px 0;
+}
+
+.rvh-studio-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 7px;
+  max-height: 316px;
+  overflow-y: auto;
+  padding: 1px 4px 4px 1px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rvh-border) transparent;
+}
+
+.rvh-studio-vault-grid::-webkit-scrollbar {
+  width: 5px;
+}
+
+.rvh-studio-vault-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rvh-studio-vault-grid::-webkit-scrollbar-thumb {
+  background: var(--rvh-border);
+  border-radius: 999px;
+}
+
+.rvh-root button.rvh-studio-vault-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 5px;
+  height: auto !important;
+  min-height: 0;
+  padding: 5px;
+  border-radius: 7px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+  color: var(--rvh-text);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.rvh-root button.rvh-studio-vault-item:hover {
+  border-color: var(--rvh-accent-border);
+}
+
+.rvh-root button.rvh-studio-vault-item--active {
+  border-color: var(--rvh-accent);
+  background: var(--rvh-accent-soft);
+  box-shadow: 0 0 0 1px var(--rvh-accent);
+}
+
+.rvh-studio-vault-item-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  height: auto;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #14110f;
+  display: block;
+  flex-shrink: 0;
+}
+
+.rvh-studio-vault-item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rvh-studio-vault-template-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(16, 14, 12, 0.84);
+  border: 1px solid rgba(217, 177, 95, 0.58);
+  color: #f4dfae;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.rvh-studio-vault-item-name {
+  display: block;
+  width: 100%;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--rvh-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.rvh-studio-vault-empty {
+  margin: 4px 0;
+  font-size: 11.5px;
+  color: var(--rvh-muted);
+  text-align: center;
+}
+
+.rvh-studio-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--rvh-border-subtle);
+  background: var(--rvh-surface);
+}
+
+.rvh-studio-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--rvh-text);
+  cursor: pointer;
+}
+
+.rvh-studio-toggle-row input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--rvh-accent);
+  cursor: pointer;
+}
+
+.rvh-studio-template-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--rvh-border);
+  background: var(--rvh-surface);
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--rvh-muted);
+}
+
+.rvh-studio-template-hint-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.rvh-studio-template-hint-text svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--rvh-accent);
+}
+
+.rvh-studio-code-pill {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--rvh-accent) 12%, var(--rvh-bg));
+  border: 1px solid var(--rvh-border-subtle);
+  color: var(--rvh-heading);
+  font-family: var(--font-monospace, ui-monospace, SFMono-Regular, monospace);
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+
+.rvh-root button.rvh-studio-guide-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--rvh-accent-border);
+  background: var(--rvh-accent-soft);
+  color: var(--rvh-accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rvh-root button.rvh-studio-guide-btn:hover {
+  filter: brightness(1.06);
+}
+
+.rvh-studio-helper-note {
+  margin: -2px 0 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--rvh-muted);
+}
+
+@media (max-width: 780px) {
+  .rvh-shelf-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rvh-shelf-switcher {
+    align-self: stretch;
+  }
 }

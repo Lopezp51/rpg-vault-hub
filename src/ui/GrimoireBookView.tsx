@@ -1,0 +1,2633 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { TFile } from "obsidian";
+import { collectUniqueBacklinkConnections } from "../data/backlinks";
+import {
+  buildCharacterGrimoireBook,
+  buildGrimoireBook,
+  buildGrimoireSpreads,
+  GRIMOIRE_PAPER_STYLES,
+  resolveAnchoredSpreadIndex,
+  resolveCampaignGrimoireConfig,
+  resolveCharacterGrimoireConfig,
+  type GrimoirePage,
+  type GrimoireSectionId,
+  type GrimoireSpread,
+  type GrimoireSpreadsResult,
+  type GrimoireTabDescriptor,
+} from "../data/grimoire";
+import type { HubTopMode } from "../data/navigationHistory";
+import {
+  normalizeEntityName,
+  slugify,
+  stripYamlFrontmatter,
+} from "../data/schema";
+import {
+  parseSessionLayers,
+  type SessionBriefMode,
+} from "../data/sessionLayers";
+import type {
+  CampaignRecord,
+  GrimoireBookMode,
+  GrimoireConfig,
+  GrimoirePaperStyle,
+  PcRecord,
+  SessionLayerMode,
+} from "../data/types";
+import { updateEntityFrontmatter } from "../services/frontmatterWriter";
+import { BookCoverCustomizer } from "./BookCoverCustomizer";
+import { GrimoireCoverArt, GrimoireEmblemIcon } from "./GrimoireCoverArt";
+import { useHub } from "./HubContext";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconBookClosed,
+  IconBookOpen,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCompass,
+  IconExternalLink,
+  IconEye,
+  IconEyeOff,
+  IconFeather,
+  IconImage,
+  IconLayers,
+  IconLayoutColumns,
+  IconLock,
+  IconMapPin,
+  IconPalette,
+  IconUnlock,
+  NpcStatusIcon,
+} from "./icons";
+import { Lightbox } from "./Lightbox";
+import { MarkdownBody } from "./MarkdownBody";
+
+export interface GrimoireBookViewProps {
+  mode: GrimoireBookMode;
+  campaign?: CampaignRecord;
+  character?: PcRecord;
+  gmViewEnabled: boolean;
+  routePageAnchor?: string;
+  routeSessionPath?: string;
+  routeSyncNonce?: number;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoBack: () => void;
+  onGoForward: () => void;
+  onBackToShelf: () => void;
+  onSwitchTopMode: (mode: HubTopMode) => void;
+  onAnchorChange?: (pageAnchor: string, sessionPath?: string) => void;
+  onOpenInChronicle?: (sessionPath: string) => void;
+  onOpenEntityInNotebook?: (targetName: string) => void;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+interface FlipTransitionState {
+  direction: "next" | "prev";
+  nonce: number;
+  fromSpread: GrimoireSpread;
+  toSpread: GrimoireSpread;
+  settling: boolean;
+}
+
+const FLIP_TURN_DURATION_MS = 580;
+const FLIP_SETTLE_DURATION_MS = 45;
+const COVER_OPEN_DURATION_MS = 1050;
+const COVER_CLOSE_DURATION_MS = 760;
+
+export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
+  mode,
+  campaign,
+  character,
+  gmViewEnabled,
+  routePageAnchor,
+  routeSessionPath,
+  routeSyncNonce = 0,
+  canGoBack,
+  canGoForward,
+  onGoBack,
+  onGoForward,
+  onBackToShelf,
+  onSwitchTopMode,
+  onAnchorChange,
+  onOpenInChronicle,
+  onOpenEntityInNotebook,
+}) => {
+  const { app, index, settings, t, openNote, updateSettings, resolveImageSrc } =
+    useHub();
+
+  const isCharacterBook = Boolean(character);
+  const isChronicle = mode === "chronicle" && !isCharacterBook;
+  const ownerKind: "character" | "campaign" = isCharacterBook
+    ? "character"
+    : "campaign";
+  const ownerPath = character ? character.path : campaign?.path ?? "";
+  const ownerTitle = character ? character.title : campaign?.title ?? "";
+  const ownerSlug = character
+    ? slugify(character.title)
+    : campaign?.slug ?? "grimoire";
+  const ownerKey = character
+    ? `pc:${character.path}`
+    : `camp:${campaign?.slug ?? ""}`;
+  const fontScale = settings.grimoireFontScale ?? 1;
+
+  const resolveCurrentConfig = useCallback((): GrimoireConfig => {
+    if (character) return resolveCharacterGrimoireConfig(character);
+    if (campaign) return resolveCampaignGrimoireConfig(campaign);
+    return resolveCampaignGrimoireConfig({ slug: "grimoire", role: "player" });
+  }, [character, campaign]);
+
+  // All hooks MUST be called unconditionally before any return
+  const [localConfig, setLocalConfig] = useState<GrimoireConfig>(() =>
+    resolveCurrentConfig()
+  );
+  const [satelliteBodies, setSatelliteBodies] = useState<
+    Record<string, string>
+  >({});
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [savedJustNow, setSavedJustNow] = useState(false);
+  const [briefMode, setBriefMode] = useState<SessionBriefMode>("brief");
+  const [spreadIndex, setSpreadIndex] = useState<number>(0);
+  const [flipState, setFlipState] = useState<FlipTransitionState | null>(null);
+  const [coverPhase, setCoverPhase] = useState<"idle" | "opening" | "closing">(
+    "idle"
+  );
+  const [autoSinglePage, setAutoSinglePage] = useState<boolean>(() =>
+    typeof document !== "undefined"
+      ? document.body.classList.contains("is-mobile")
+      : false
+  );
+  const [manualSinglePage, setManualSinglePage] = useState<boolean | null>(
+    null
+  );
+  const [revealedSpoilers, setRevealedSpoilers] = useState<
+    Record<string, boolean>
+  >({});
+  const [revealedGmBlocks, setRevealedGmBlocks] = useState<
+    Record<string, boolean>
+  >({});
+  const [lightbox, setLightbox] = useState<{
+    images: string[];
+    index: number;
+    title: string;
+  } | null>(null);
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const savedTimerRef = useRef<number | null>(null);
+  const flipTimerRef = useRef<number | null>(null);
+  const flipSettleTimerRef = useRef<number | null>(null);
+  const coverTimerRef = useRef<number | null>(null);
+  const activePageIdRef = useRef<string>("grimoire:cover");
+  const prevSpreadDataRef = useRef<GrimoireSpreadsResult | null>(null);
+  const lastSyncKeyRef = useRef<string>("");
+
+  const singlePageMode = autoSinglePage || manualSinglePage === true;
+
+  const cancelFlipAnimation = useCallback(() => {
+    if (flipTimerRef.current !== null) {
+      window.clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+    if (flipSettleTimerRef.current !== null) {
+      window.clearTimeout(flipSettleTimerRef.current);
+      flipSettleTimerRef.current = null;
+    }
+    setFlipState(null);
+  }, []);
+
+  const cancelCoverAnimation = useCallback(() => {
+    if (coverTimerRef.current !== null) {
+      window.clearTimeout(coverTimerRef.current);
+      coverTimerRef.current = null;
+    }
+    setCoverPhase("idle");
+  }, []);
+
+  // Reset book-scoped defaults when switching campaigns, characters, or modes
+  useEffect(() => {
+    cancelCoverAnimation();
+    cancelFlipAnimation();
+    setLocalConfig(resolveCurrentConfig());
+    setCustomizerOpen(false);
+    setRevealedSpoilers({});
+    setRevealedGmBlocks({});
+    if (!routePageAnchor && !routeSessionPath) {
+      activePageIdRef.current = "grimoire:cover";
+      setSpreadIndex(0);
+    }
+  }, [ownerKey, mode, cancelCoverAnimation, cancelFlipAnimation]);
+
+  useEffect(() => {
+    setLocalConfig(resolveCurrentConfig());
+  }, [resolveCurrentConfig]);
+
+  // Load character satellite note contents asynchronously when viewing a Character Journal
+  useEffect(() => {
+    if (!character || character.satelliteNotes.length === 0) {
+      setSatelliteBodies({});
+      return;
+    }
+    let cancelled = false;
+    const loadSatellites = async (): Promise<void> => {
+      const bodies: Record<string, string> = {};
+      for (const sat of character.satelliteNotes) {
+        if (sat.kind === "excalidraw") continue;
+        const abstract = app.vault.getAbstractFileByPath(sat.path);
+        if (abstract && "extension" in abstract) {
+          try {
+            const raw = await app.vault.cachedRead(abstract as TFile);
+            bodies[sat.path] = stripYamlFrontmatter(raw);
+          } catch {
+            // Skip unreadable satellite note
+          }
+        }
+      }
+      if (!cancelled) {
+        setSatelliteBodies(bodies);
+      }
+    };
+    void loadSatellites();
+    return () => {
+      cancelled = true;
+    };
+  }, [app, character]);
+
+  // Clean up timers on unmount
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+      if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
+      if (flipSettleTimerRef.current !== null) window.clearTimeout(flipSettleTimerRef.current);
+      if (coverTimerRef.current !== null) window.clearTimeout(coverTimerRef.current);
+    };
+  }, []);
+
+  // Responsive single-page detection (< 860px or Obsidian mobile emulation)
+  useEffect(() => {
+    const checkMode = (width: number): void => {
+      const isMobileBody = document.body.classList.contains("is-mobile");
+      if (isMobileBody) {
+        setAutoSinglePage(true);
+        return;
+      }
+      if (width > 0) {
+        setAutoSinglePage(width < 860);
+      }
+    };
+
+    const measure = (): void => {
+      const node = rootRef.current;
+      if (!node) return;
+      const rectWidth = Math.round(node.getBoundingClientRect().width);
+      checkMode(rectWidth || node.clientWidth);
+    };
+
+    measure();
+
+    const el = rootRef.current;
+    const resizeObs =
+      typeof ResizeObserver !== "undefined" && el
+        ? new ResizeObserver((entries) => {
+            const w = Math.round(
+              entries[0]?.contentRect.width ??
+                rootRef.current?.getBoundingClientRect().width ??
+                0
+            );
+            checkMode(w);
+          })
+        : null;
+    if (resizeObs && el) {
+      resizeObs.observe(el);
+    }
+
+    const bodyObs = new MutationObserver(() => {
+      measure();
+    });
+    bodyObs.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const onWindowResize = (): void => measure();
+    window.addEventListener("resize", onWindowResize);
+    const workspaceResizeRef = app.workspace.on("resize", measure);
+
+    return () => {
+      resizeObs?.disconnect();
+      bodyObs.disconnect();
+      window.removeEventListener("resize", onWindowResize);
+      app.workspace.offref(workspaceResizeRef);
+    };
+  }, [app]);
+
+  const campaignEntities = useMemo(() => {
+    const targetSlug = campaign?.slug ?? character?.campaignSlug ?? "";
+    const targetTitle = campaign?.title ?? character?.campaign ?? "";
+    if (!targetSlug) {
+      return {
+        sessions: [],
+        npcs: [],
+        locations: [],
+        lore: [],
+        items: [],
+        pcs: [],
+        monsters: [],
+      };
+    }
+    return {
+      sessions: index.sessions.filter((s) => s.campaignSlug === targetSlug),
+      npcs: index.npcs.filter((n) => n.campaignSlug === targetSlug),
+      locations: index.locations.filter((l) => l.campaignSlug === targetSlug),
+      lore: index.lore.filter((l) => l.campaignSlug === targetSlug),
+      items: index.items.filter((i) => i.campaignSlug === targetSlug),
+      pcs: index.pcs.filter((p) => p.campaignSlug === targetSlug),
+      monsters: index.monsters.filter(
+        (m) =>
+          m.campaignSlug === targetSlug ||
+          (targetTitle &&
+            m.campaigns.some(
+              (c) => normalizeEntityName(c) === normalizeEntityName(targetTitle)
+            ))
+      ),
+    };
+  }, [index, campaign?.slug, campaign?.title, character?.campaignSlug, character?.campaign]);
+
+  const effectiveCampaign = useMemo<CampaignRecord | undefined>(
+    () => (campaign ? { ...campaign, grimoire: localConfig } : undefined),
+    [campaign, localConfig]
+  );
+
+  const effectiveCharacter = useMemo<PcRecord | undefined>(
+    () => (character ? { ...character, grimoire: localConfig } : undefined),
+    [character, localConfig]
+  );
+
+  const bookLayerMode: SessionLayerMode =
+    briefMode === "summary"
+      ? "summary"
+      : briefMode === "notes"
+      ? "notes"
+      : "all";
+
+  const book = useMemo(() => {
+    const baseChars = isChronicle
+      ? singlePageMode
+        ? 1280
+        : 1920
+      : singlePageMode
+      ? 1200
+      : 1820;
+    const scaledMaxChars = Math.max(
+      760,
+      Math.round(baseChars / Math.pow(fontScale, 1.15))
+    );
+    if (effectiveCharacter) {
+      return buildCharacterGrimoireBook(effectiveCharacter, {
+        campaign: effectiveCampaign,
+        campaignSessions: campaignEntities.sessions,
+        satelliteBodies,
+        gmViewEnabled,
+        maxCharsPerPage: scaledMaxChars,
+      });
+    }
+    if (effectiveCampaign) {
+      return buildGrimoireBook(effectiveCampaign, campaignEntities, {
+        mode,
+        gmViewEnabled,
+        layerMode: bookLayerMode,
+        maxCharsPerPage: scaledMaxChars,
+        includeVeiledGmOnly: effectiveCampaign.role === "gm",
+      });
+    }
+    // Defensive fallback (should not occur when caller provides campaign or character)
+    return buildGrimoireBook(
+      {
+        id: "",
+        path: "",
+        fileName: "",
+        folder: "",
+        type: "campaign",
+        title: ownerTitle,
+        campaign: ownerTitle,
+        campaignSlug: ownerSlug,
+        slug: ownerSlug,
+        system: "RPG",
+        role: "player",
+        status: "active",
+        setting: "",
+        folderPath: "",
+        gallery: [],
+        gmOnly: false,
+        tags: [],
+        mtime: 0,
+        bodyExcerpt: "",
+        rawBody: "",
+        wikilinks: [],
+        extraFrontmatterKeys: [],
+        grimoire: localConfig,
+      },
+      campaignEntities,
+      { mode, gmViewEnabled, maxCharsPerPage: scaledMaxChars }
+    );
+  }, [
+    effectiveCharacter,
+    effectiveCampaign,
+    campaignEntities,
+    satelliteBodies,
+    mode,
+    gmViewEnabled,
+    bookLayerMode,
+    isChronicle,
+    singlePageMode,
+    fontScale,
+    ownerTitle,
+    ownerSlug,
+    localConfig,
+  ]);
+
+  const spreadData = useMemo(
+    () => buildGrimoireSpreads(book.pages, singlePageMode),
+    [book.pages, singlePageMode]
+  );
+
+  const totalSpreads = spreadData.spreads.length;
+
+  // Apply external route anchor / session jump (from Hub, Back/Forward, or cross-tab jump)
+  useEffect(() => {
+    const syncKey = `${mode}|${ownerKey}|${routeSyncNonce}|${routePageAnchor ?? ""}|${routeSessionPath ?? ""}`;
+    if (lastSyncKeyRef.current === syncKey) return;
+    lastSyncKeyRef.current = syncKey;
+
+    let desiredPageId: string | undefined;
+    if (routePageAnchor) {
+      if (routePageAnchor === "grimoire:cover") {
+        desiredPageId = "grimoire:cover";
+      } else if (spreadData.pageIdToSpreadIndex[routePageAnchor] !== undefined) {
+        desiredPageId = routePageAnchor;
+      } else if (routePageAnchor.startsWith("entity-name:")) {
+        const normName = normalizeEntityName(
+          routePageAnchor.slice("entity-name:".length)
+        );
+        desiredPageId = book.entityNameToPageId[normName];
+      } else {
+        desiredPageId = routePageAnchor;
+      }
+    }
+
+    if (!desiredPageId && routeSessionPath) {
+      desiredPageId = book.entityPathToPageId[routeSessionPath];
+    }
+
+    if (desiredPageId) {
+      const targetIdx = resolveAnchoredSpreadIndex(
+        desiredPageId,
+        spreadData,
+        0
+      );
+      if (
+        desiredPageId === activePageIdRef.current &&
+        targetIdx === spreadIndex
+      ) {
+        return;
+      }
+      cancelCoverAnimation();
+      cancelFlipAnimation();
+      activePageIdRef.current = desiredPageId;
+      setSpreadIndex(targetIdx);
+    } else if (routeSyncNonce > 0) {
+      if (spreadIndex === 0 && activePageIdRef.current === "grimoire:cover") {
+        return;
+      }
+      cancelCoverAnimation();
+      cancelFlipAnimation();
+      activePageIdRef.current = "grimoire:cover";
+      setSpreadIndex(0);
+    }
+  }, [
+    mode,
+    ownerKey,
+    routePageAnchor,
+    routeSessionPath,
+    routeSyncNonce,
+    book.entityPathToPageId,
+    book.entityNameToPageId,
+    spreadData,
+    cancelCoverAnimation,
+    cancelFlipAnimation,
+  ]);
+
+  // Keep current page anchored when spreads rebuild (e.g. Desktop <-> Tablet resize)
+  useEffect(() => {
+    if (prevSpreadDataRef.current && prevSpreadDataRef.current !== spreadData) {
+      prevSpreadDataRef.current = spreadData;
+      const anchored = resolveAnchoredSpreadIndex(
+        activePageIdRef.current,
+        spreadData,
+        spreadIndex
+      );
+      if (anchored !== spreadIndex) {
+        setSpreadIndex(anchored);
+        return;
+      }
+    } else {
+      prevSpreadDataRef.current = spreadData;
+    }
+
+    if (totalSpreads > 0 && spreadIndex >= totalSpreads) {
+      setSpreadIndex(totalSpreads - 1);
+      return;
+    }
+
+    const cur = spreadData.spreads[spreadIndex];
+    if (cur) {
+      activePageIdRef.current =
+        cur.left?.id ?? cur.right?.id ?? "grimoire:cover";
+    }
+  }, [spreadData, totalSpreads, spreadIndex]);
+
+  const currentSpread: GrimoireSpread | undefined =
+    spreadData.spreads[spreadIndex] ?? spreadData.spreads[0];
+
+  // Check if currently visible session in notebook mode supports brief layers (Notes + Summary)
+  const activeBriefModes = useMemo<SessionBriefMode[] | null>(() => {
+    if (isChronicle) return null;
+    const candidate =
+      currentSpread?.left?.kind === "session-page"
+        ? currentSpread.left.entity
+        : currentSpread?.right?.kind === "session-page"
+        ? currentSpread.right.entity
+        : undefined;
+    if (!candidate || candidate.type !== "session") return null;
+    const parsed = parseSessionLayers(candidate.rawBody);
+    if (!parsed.hasLayers) return null;
+    const modes: SessionBriefMode[] = [];
+    if (parsed.notes && parsed.summary) modes.push("brief");
+    if (parsed.summary) modes.push("summary");
+    if (parsed.notes) modes.push("notes");
+    return modes.length > 1 ? modes : null;
+  }, [isChronicle, currentSpread]);
+
+  const persistGrimoireConfig = useCallback(
+    async (next: GrimoireConfig) => {
+      setLocalConfig(next);
+      if (!ownerPath) return;
+      setSavingConfig(true);
+      setSavedJustNow(false);
+      try {
+        await updateEntityFrontmatter(app, ownerPath, { grimoire: next });
+        setSavedJustNow(true);
+        if (savedTimerRef.current !== null) {
+          window.clearTimeout(savedTimerRef.current);
+        }
+        savedTimerRef.current = window.setTimeout(() => {
+          setSavedJustNow(false);
+        }, 2200);
+      } catch (err) {
+        console.error("Failed to save grimoire config:", err);
+      } finally {
+        setSavingConfig(false);
+      }
+    },
+    [app, ownerPath]
+  );
+
+  const commitAnchorToHistory = useCallback(
+    (targetIdx: number) => {
+      const sp = spreadData.spreads[targetIdx];
+      if (!sp) return;
+      const anchor = sp.left?.id ?? sp.right?.id ?? "grimoire:cover";
+      const entityPath = sp.left?.entityPath ?? sp.right?.entityPath;
+      activePageIdRef.current = anchor;
+      onAnchorChange?.(anchor, entityPath);
+    },
+    [spreadData.spreads, onAnchorChange]
+  );
+
+  const navigateToSpread = useCallback(
+    (targetIdx: number, explicitDir?: "next" | "prev") => {
+      const clamped = Math.max(0, Math.min(totalSpreads - 1, targetIdx));
+      if (clamped === spreadIndex && coverPhase === "idle") return;
+
+      // Never block rapid clicks: cancel any in-flight cover or flip animation immediately
+      if (coverTimerRef.current !== null) {
+        window.clearTimeout(coverTimerRef.current);
+        coverTimerRef.current = null;
+      }
+      if (flipTimerRef.current !== null) {
+        window.clearTimeout(flipTimerRef.current);
+        flipTimerRef.current = null;
+      }
+      if (flipSettleTimerRef.current !== null) {
+        window.clearTimeout(flipSettleTimerRef.current);
+        flipSettleTimerRef.current = null;
+      }
+
+      const direction = explicitDir ?? (clamped > spreadIndex ? "next" : "prev");
+      const reduced = prefersReducedMotion();
+
+      // 1. Opening from closed cover -> physically faithful 3D cover-swing reveal
+      if (spreadIndex === 0 && clamped > 0) {
+        setCustomizerOpen(false);
+        setFlipState(null);
+        setSpreadIndex(clamped);
+        commitAnchorToHistory(clamped);
+        if (!reduced) {
+          setCoverPhase("opening");
+          coverTimerRef.current = window.setTimeout(() => {
+            coverTimerRef.current = null;
+            setCoverPhase("idle");
+          }, COVER_OPEN_DURATION_MS);
+        } else {
+          setCoverPhase("idle");
+        }
+        return;
+      }
+
+      // 2. Closing back to cover -> physically faithful reverse 3D cover-close
+      if (spreadIndex > 0 && clamped === 0) {
+        setFlipState(null);
+        if (!reduced) {
+          setCoverPhase("closing");
+          coverTimerRef.current = window.setTimeout(() => {
+            coverTimerRef.current = null;
+            setSpreadIndex(0);
+            setCoverPhase("idle");
+            commitAnchorToHistory(0);
+          }, COVER_CLOSE_DURATION_MS);
+        } else {
+          setCoverPhase("idle");
+          setSpreadIndex(0);
+          commitAnchorToHistory(0);
+        }
+        return;
+      }
+
+      // 3. Regular open-book double-sided 3D flipbook turn with real page faces
+      const fromSpread = spreadData.spreads[spreadIndex];
+      const toSpread = spreadData.spreads[clamped];
+
+      setCoverPhase("idle");
+      setSpreadIndex(clamped);
+      commitAnchorToHistory(clamped);
+
+      if (!reduced && fromSpread && toSpread) {
+        const nonce = Date.now();
+        setFlipState({
+          direction,
+          nonce,
+          fromSpread,
+          toSpread,
+          settling: false,
+        });
+        flipTimerRef.current = window.setTimeout(() => {
+          flipTimerRef.current = null;
+          setFlipState((prev) =>
+            prev && prev.nonce === nonce ? { ...prev, settling: true } : prev
+          );
+          flipSettleTimerRef.current = window.setTimeout(() => {
+            flipSettleTimerRef.current = null;
+            setFlipState((prev) =>
+              prev && prev.nonce === nonce ? null : prev
+            );
+          }, FLIP_SETTLE_DURATION_MS);
+        }, FLIP_TURN_DURATION_MS);
+      } else {
+        setFlipState(null);
+      }
+    },
+    [
+      spreadIndex,
+      totalSpreads,
+      coverPhase,
+      commitAnchorToHistory,
+      spreadData.spreads,
+    ]
+  );
+
+  const handlePrevSpread = useCallback(() => {
+    if (spreadIndex > 0) {
+      navigateToSpread(spreadIndex - 1, "prev");
+    }
+  }, [spreadIndex, navigateToSpread]);
+
+  const handleNextSpread = useCallback(() => {
+    if (spreadIndex < totalSpreads - 1) {
+      navigateToSpread(spreadIndex + 1, "next");
+    }
+  }, [spreadIndex, totalSpreads, navigateToSpread]);
+
+  // Keyboard navigation (bare ArrowLeft / ArrowRight for turning pages — ignoring Alt/Ctrl/Meta combos!)
+  useEffect(() => {
+    const onKeyDown = (evt: KeyboardEvent): void => {
+      if (evt.altKey || evt.ctrlKey || evt.metaKey || evt.shiftKey) return;
+      const target = evt.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (lightbox) return;
+
+      if (evt.key === "ArrowRight") {
+        evt.preventDefault();
+        handleNextSpread();
+      } else if (evt.key === "ArrowLeft") {
+        evt.preventDefault();
+        handlePrevSpread();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleNextSpread, handlePrevSpread, lightbox]);
+
+  const handleJumpToPageId = useCallback(
+    (pageId: string): boolean => {
+      const idx = spreadData.pageIdToSpreadIndex[pageId];
+      if (idx === undefined) return false;
+      activePageIdRef.current = pageId;
+      navigateToSpread(idx);
+      return true;
+    },
+    [spreadData.pageIdToSpreadIndex, navigateToSpread]
+  );
+
+  const handleJumpToTab = useCallback(
+    (tab: GrimoireTabDescriptor) => {
+      if (tab.section === "cover") {
+        navigateToSpread(0, "prev");
+        return;
+      }
+      if (tab.firstPageId && handleJumpToPageId(tab.firstPageId)) {
+        return;
+      }
+      const idx = spreadData.tabSpreadIndex[tab.section];
+      if (idx !== undefined) {
+        navigateToSpread(idx);
+      }
+    },
+    [spreadData.tabSpreadIndex, navigateToSpread, handleJumpToPageId]
+  );
+
+  const handleJumpToEntityByName = useCallback(
+    (rawTarget: string): boolean => {
+      const clean = rawTarget.split("|")[0].split("#")[0].trim();
+      const norm = normalizeEntityName(clean);
+      if (!norm) return false;
+
+      if (isChronicle) {
+        if (onOpenEntityInNotebook) {
+          onOpenEntityInNotebook(clean);
+          return true;
+        }
+        return false;
+      }
+
+      const pageId = book.entityNameToPageId[norm];
+      if (pageId) {
+        return handleJumpToPageId(pageId);
+      }
+      return false;
+    },
+    [isChronicle, onOpenEntityInNotebook, book.entityNameToPageId, handleJumpToPageId]
+  );
+
+  const handleJumpToEntityByPath = useCallback(
+    (entityPath: string): boolean => {
+      const pageId = book.entityPathToPageId[entityPath];
+      if (pageId) {
+        return handleJumpToPageId(pageId);
+      }
+      return false;
+    },
+    [book.entityPathToPageId, handleJumpToPageId]
+  );
+
+  const activeNotePath = useMemo(() => {
+    if (!currentSpread || currentSpread.isCover) return ownerPath;
+    return (
+      currentSpread.left?.entityPath ??
+      currentSpread.right?.entityPath ??
+      ownerPath
+    );
+  }, [currentSpread, ownerPath]);
+
+  const spreadLabel = useMemo(() => {
+    if (!currentSpread || currentSpread.isCover) {
+      return isChronicle ? t("chronicle.nav.cover") : t("grimoire.nav.cover");
+    }
+    const left = currentSpread.left;
+    const right = currentSpread.right;
+    if (left?.kind === "toc" || right?.kind === "toc") {
+      if (singlePageMode && left?.kind === "toc" && left.romanNumeral) {
+        return `${t("grimoire.nav.toc")} · ${left.romanNumeral}`;
+      }
+      return t("grimoire.nav.toc");
+    }
+    const leftNum = left?.pageNumber ?? 0;
+    const rightNum = right?.pageNumber ?? 0;
+    if (leftNum > 0 && rightNum > 0) {
+      return t("grimoire.nav.pageRange", {
+        left: leftNum,
+        right: rightNum,
+        total: book.totalContentPages,
+      });
+    }
+    const num = leftNum || rightNum;
+    return num > 0
+      ? t("grimoire.nav.pageSingle", {
+          page: num,
+          total: book.totalContentPages,
+        })
+      : t("grimoire.nav.toc");
+  }, [currentSpread, book.totalContentPages, singlePageMode, isChronicle, t]);
+
+  const activeTabSection: GrimoireSectionId =
+    currentSpread?.left?.section ??
+    currentSpread?.right?.section ??
+    currentSpread?.section ??
+    "cover";
+
+  const activeChapterEntityPath =
+    currentSpread?.left?.kind === "chronicle-chapter"
+      ? currentSpread.left.entityPath
+      : currentSpread?.right?.kind === "chronicle-chapter"
+      ? currentSpread.right.entityPath
+      : undefined;
+
+  const isTabActive = (tab: GrimoireTabDescriptor): boolean => {
+    if (isChronicle && tab.entityPath) {
+      return tab.entityPath === activeChapterEntityPath;
+    }
+    return tab.section === activeTabSection || tab.id === activeTabSection;
+  };
+
+  const getTabLabel = (tab: GrimoireTabDescriptor): string => {
+    if (tab.label) return tab.label;
+    return t(`grimoire.tab.${tab.section}`);
+  };
+
+  const handleTouchStart = (evt: React.TouchEvent<HTMLDivElement>): void => {
+    touchStartXRef.current = evt.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (evt: React.TouchEvent<HTMLDivElement>): void => {
+    if (touchStartXRef.current === null) return;
+    const endX = evt.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) < 52) return;
+    if (delta < 0) {
+      handleNextSpread();
+    } else {
+      handlePrevSpread();
+    }
+  };
+
+  const toggleRevealSpoiler = (entityPath: string): void => {
+    setRevealedSpoilers((prev) => ({
+      ...prev,
+      [entityPath]: !prev[entityPath],
+    }));
+  };
+
+  const toggleRevealGmBlock = (pageId: string): void => {
+    setRevealedGmBlocks((prev) => ({
+      ...prev,
+      [pageId]: !prev[pageId],
+    }));
+  };
+
+  const briefModeLabel = (bm: SessionBriefMode): string => {
+    switch (bm) {
+      case "summary":
+        return t("book.layer.summary");
+      case "notes":
+        return t("book.layer.notes");
+      case "brief":
+      default:
+        return t("book.layer.brief");
+    }
+  };
+
+  const renderSpoilerVeil = (page: GrimoirePage): React.ReactNode => {
+    const key = page.entityPath ?? page.id;
+    return (
+      <div className="rvh-grimoire-spoiler-veil">
+        <div className="rvh-spoiler-wax-seal">
+          <IconLock size={22} />
+        </div>
+        <h3 className="rvh-spoiler-veil-title">
+          {t("grimoire.spoiler.title")}
+        </h3>
+        <p className="rvh-spoiler-veil-sub">
+          {t("grimoire.spoiler.subtitle")}
+        </p>
+        <button
+          type="button"
+          className="rvh-grimoire-reveal-btn"
+          onClick={() => toggleRevealSpoiler(key)}
+        >
+          <IconEye size={14} />
+          <span>{t("grimoire.spoiler.reveal")}</span>
+        </button>
+      </div>
+    );
+  };
+
+  const renderTocPage = (page: GrimoirePage): React.ReactNode => {
+    const groups = page.tocGroups ?? [];
+    const isLeftToc = (page.tocColumnIndex ?? 0) === 0;
+    const firstCampaignSessionPath = campaignEntities.sessions[0]?.path;
+    const tocEyebrow = isCharacterBook
+      ? [
+          character?.className,
+          character?.level !== undefined
+            ? t("party.levelShort", { level: character.level })
+            : undefined,
+          campaign?.title || character?.campaign,
+        ]
+          .filter(Boolean)
+          .join(" · ") || t("grimoire.toc.subtitleCharacter")
+      : isChronicle
+      ? t("chronicle.toc.subtitle")
+      : `${campaign?.system ?? "RPG"}${campaign?.setting ? ` · ${campaign.setting}` : ""}`;
+
+    return (
+      <div className="rvh-grimoire-page-inner rvh-grimoire-page--toc">
+        <div className="rvh-grimoire-running-head">
+          <span>{ownerTitle.toUpperCase()}</span>
+          <span>
+            {(isChronicle
+              ? t("chronicle.toc.title")
+              : t("grimoire.toc.title")
+            ).toUpperCase()}
+          </span>
+        </div>
+
+        {isLeftToc ? (
+          <header className="rvh-grimoire-toc-header">
+            <span className="rvh-grimoire-toc-eyebrow">{tocEyebrow}</span>
+            <h2 className="rvh-grimoire-toc-title">
+              {isChronicle
+                ? t("chronicle.toc.title")
+                : t("grimoire.toc.title")}
+            </h2>
+            <div className="rvh-grimoire-ornament-rule" aria-hidden="true">
+              <span />
+              {isChronicle ? (
+                <IconFeather size={13} />
+              ) : (
+                <GrimoireEmblemIcon emblem={localConfig.emblem} size={13} />
+              )}
+              <span />
+            </div>
+          </header>
+        ) : (
+          <div className="rvh-grimoire-toc-cont-header">
+            <span>
+              {isChronicle
+                ? book.totalWords > 0
+                  ? t("chronicle.chapter.readingMeta", {
+                      words: book.totalWords,
+                      minutes: book.totalReadingMinutes,
+                    })
+                  : t("chronicle.toc.subtitle")
+                : isCharacterBook
+                ? t("grimoire.toc.subtitleCharacter")
+                : t("grimoire.toc.subtitle")}
+            </span>
+          </div>
+        )}
+
+        <div className="rvh-grimoire-toc-body">
+          {groups.length === 0 ? (
+            isLeftToc ? (
+              isChronicle ? (
+                <div className="rvh-chronicle-empty-state">
+                  <div className="rvh-chronicle-empty-emblem">
+                    <IconFeather size={26} />
+                  </div>
+                  <h3>{t("chronicle.toc.emptyTitle")}</h3>
+                  <p>{t("chronicle.toc.emptyBody")}</p>
+                  {firstCampaignSessionPath && (
+                    <button
+                      type="button"
+                      className="rvh-grimoire-reveal-btn"
+                      onClick={() => void openNote(firstCampaignSessionPath)}
+                    >
+                      <IconExternalLink size={13} />
+                      <span>{t("chronicle.toc.openSessionCta")}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="rvh-grimoire-muted-note">
+                  {t("grimoire.toc.empty")}
+                </p>
+              )
+            ) : (
+              <div className="rvh-grimoire-blank-colophon">
+                {isChronicle ? (
+                  <IconFeather size={28} />
+                ) : (
+                  <GrimoireEmblemIcon emblem={localConfig.emblem} size={28} />
+                )}
+                <span>
+                  {t("grimoire.page.blankOrnament", {
+                    campaign: ownerTitle,
+                  })}
+                </span>
+              </div>
+            )
+          ) : (
+            groups.map((group) => (
+              <section key={group.section} className="rvh-grimoire-toc-section">
+                {!isChronicle && (
+                  <h3 className="rvh-grimoire-toc-sec-heading">
+                    {t(`grimoire.tab.${group.section}`)}
+                  </h3>
+                )}
+                <ul className="rvh-grimoire-toc-list">
+                  {group.entries.map((entry) => {
+                    const isVeiled =
+                      !gmViewEnabled && (entry.isSpoiler || entry.isGmOnly);
+                    const chapterNumLabel = entry.chapterNumber
+                      ? String(entry.chapterNumber).padStart(2, "0")
+                      : undefined;
+                    return (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          className={
+                            isChronicle
+                              ? "rvh-grimoire-toc-row rvh-grimoire-toc-row--chapter"
+                              : "rvh-grimoire-toc-row"
+                          }
+                          onClick={() => handleJumpToPageId(entry.pageId)}
+                        >
+                          <span className="rvh-grimoire-toc-entry-title">
+                            {isVeiled && (
+                              <span
+                                className="rvh-grimoire-toc-lock"
+                                title={t("grimoire.spoiler.badge")}
+                              >
+                                <IconLock size={11} />
+                              </span>
+                            )}
+                            {isChronicle && chapterNumLabel ? (
+                              <span className="rvh-chronicle-toc-label">
+                                <span className="rvh-chronicle-toc-chap">
+                                  {t("chronicle.toc.chapterPrefix", {
+                                    num: chapterNumLabel,
+                                  })}
+                                </span>
+                                <span className="rvh-chronicle-toc-sep">—</span>
+                                <span>{entry.title}</span>
+                              </span>
+                            ) : (
+                              <span>{entry.title}</span>
+                            )}
+                          </span>
+                          <span
+                            className="rvh-grimoire-toc-dots"
+                            aria-hidden="true"
+                          />
+                          {isChronicle && entry.readingMinutes ? (
+                            <span className="rvh-chronicle-toc-meta">
+                              ~{entry.readingMinutes}m
+                            </span>
+                          ) : null}
+                          <span className="rvh-grimoire-toc-pagenum">
+                            {entry.pageNumber}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
+        </div>
+
+        <footer className="rvh-grimoire-page-footer">
+          <span>{page.romanNumeral ?? "i"}</span>
+        </footer>
+      </div>
+    );
+  };
+
+  const renderEntityProfilePage = (page: GrimoirePage): React.ReactNode => {
+    const entity = page.entity;
+    if (!entity) return null;
+
+    const veilKey = entity.path;
+    const isVeiled =
+      !gmViewEnabled &&
+      (page.isSpoiler || page.isGmOnly) &&
+      !revealedSpoilers[veilKey];
+
+    const resolvedGallery: string[] = [];
+    const seen = new Set<string>();
+    const addImg = (ref: string | undefined): void => {
+      if (!ref) return;
+      const src = resolveImageSrc(ref, entity.path);
+      if (src && !seen.has(src)) {
+        seen.add(src);
+        resolvedGallery.push(src);
+      }
+    };
+    addImg(entity.cover);
+    for (const img of entity.gallery) addImg(img);
+    const heroImg = resolvedGallery[0];
+
+    const quickFacts: { label: string; value: string; linkTarget?: string }[] =
+      [];
+    if (entity.type === "npc") {
+      quickFacts.push({
+        label: t("modal.field.status"),
+        value: t(`npcStatus.${entity.status}`),
+      });
+      if (entity.role) {
+        quickFacts.push({ label: t("modal.field.role"), value: entity.role });
+      }
+      if (entity.location) {
+        quickFacts.push({
+          label: t("modal.field.location"),
+          value: entity.location,
+          linkTarget: entity.location,
+        });
+      }
+      if (entity.factions.length > 0) {
+        quickFacts.push({
+          label: t("modal.field.factions"),
+          value: entity.factions.join(", "),
+          linkTarget: entity.factions[0],
+        });
+      }
+    } else if (entity.type === "pc") {
+      if (entity.className) {
+        const cls = entity.level
+          ? `${entity.className} · ${t("party.levelShort", { level: entity.level })}`
+          : entity.className;
+        quickFacts.push({ label: t("modal.field.class"), value: cls });
+      }
+      if (entity.player) {
+        quickFacts.push({
+          label: t("modal.field.player"),
+          value: entity.player,
+        });
+      }
+      quickFacts.push({
+        label: t("modal.field.status"),
+        value: t(`npcStatus.${entity.status}`),
+      });
+      if (entity.factions.length > 0) {
+        quickFacts.push({
+          label: t("modal.field.factions"),
+          value: entity.factions.join(", "),
+          linkTarget: entity.factions[0],
+        });
+      }
+    } else if (entity.type === "location") {
+      quickFacts.push({
+        label: t("modal.field.locationType"),
+        value: t(`locationType.${entity.locationType}`),
+      });
+      if (entity.parent) {
+        quickFacts.push({
+          label: t("modal.field.parent"),
+          value: entity.parent,
+          linkTarget: entity.parent,
+        });
+      }
+    } else if (entity.type === "lore") {
+      if (entity.category) {
+        quickFacts.push({
+          label: t("modal.field.category"),
+          value: entity.category,
+        });
+      }
+      if (entity.related.length > 0) {
+        quickFacts.push({
+          label: t("modal.backlinks.related"),
+          value: entity.related.join(", "),
+          linkTarget: entity.related[0],
+        });
+      }
+    } else if (entity.type === "item") {
+      if (entity.rarity) {
+        quickFacts.push({
+          label: t("modal.field.rarity"),
+          value: entity.rarity,
+        });
+      }
+      if (entity.holder) {
+        quickFacts.push({
+          label: t("modal.field.holder"),
+          value: entity.holder,
+          linkTarget: entity.holder,
+        });
+      }
+      if (entity.category) {
+        quickFacts.push({
+          label: t("modal.field.category"),
+          value: entity.category,
+        });
+      }
+    } else if (entity.type === "monster") {
+      if (entity.creatureType) {
+        quickFacts.push({
+          label: t("modal.field.creatureType"),
+          value: entity.creatureType,
+        });
+      }
+      if (entity.cr) {
+        quickFacts.push({
+          label: t("modal.field.cr"),
+          value: entity.cr,
+        });
+      }
+      if (entity.system) {
+        quickFacts.push({
+          label: t("modal.field.system"),
+          value: entity.system,
+        });
+      }
+    }
+
+    return (
+      <div className="rvh-grimoire-page-inner rvh-grimoire-page--profile">
+        <div className="rvh-grimoire-running-head">
+          <span>{page.runningHeader}</span>
+          {(page.isSpoiler || page.isGmOnly) && (
+            <span className="rvh-grimoire-secret-tag">
+              {page.isGmOnly
+                ? t("workspace.gmOnlyBadge")
+                : t("grimoire.spoiler.badge")}
+            </span>
+          )}
+        </div>
+
+        {isVeiled ? (
+          renderSpoilerVeil(page)
+        ) : (
+          <div className="rvh-grimoire-profile-scroll">
+            {heroImg && (
+              <div className="rvh-grimoire-portrait-wrap">
+                <button
+                  type="button"
+                  className="rvh-grimoire-portrait-btn"
+                  onClick={() =>
+                    setLightbox({
+                      images: resolvedGallery,
+                      index: 0,
+                      title: entity.title,
+                    })
+                  }
+                  title={t("action.openGallery")}
+                >
+                  <img
+                    src={heroImg}
+                    alt={entity.title}
+                    className="rvh-grimoire-portrait-img"
+                  />
+                  {resolvedGallery.length > 1 && (
+                    <span className="rvh-grimoire-portrait-badge">
+                      <IconImage size={11} />
+                      <span>1/{resolvedGallery.length}</span>
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
+
+            <header className="rvh-grimoire-entity-header">
+              <span className="rvh-grimoire-entity-eyebrow">
+                {t(`entityType.${entity.type}`)}
+                {entity.type === "npc" && (
+                  <span
+                    className={`rvh-grimoire-status-dot rvh-status--${entity.status}`}
+                  >
+                    <NpcStatusIcon status={entity.status} size={11} />
+                    <span>{t(`npcStatus.${entity.status}`)}</span>
+                  </span>
+                )}
+              </span>
+              <h2 className="rvh-grimoire-entity-name">{entity.title}</h2>
+              <div className="rvh-grimoire-entity-rule" aria-hidden="true" />
+            </header>
+
+            {quickFacts.length > 0 && (
+              <section className="rvh-grimoire-facts-box">
+                <h3 className="rvh-grimoire-mini-heading">
+                  {t("grimoire.profile.quickSheet")}
+                </h3>
+                <dl className="rvh-grimoire-facts-grid">
+                  {quickFacts.map((fact) => (
+                    <div key={fact.label} className="rvh-grimoire-fact-row">
+                      <dt>{fact.label}</dt>
+                      <dd>
+                        {fact.linkTarget ? (
+                          <button
+                            type="button"
+                            className="rvh-grimoire-inline-link"
+                            onClick={() => {
+                              if (
+                                !handleJumpToEntityByName(
+                                  fact.linkTarget ?? ""
+                                )
+                              ) {
+                                void openNote(entity.path);
+                              }
+                            }}
+                          >
+                            {fact.value}
+                          </button>
+                        ) : (
+                          fact.value
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {!gmViewEnabled &&
+              (page.isSpoiler || page.isGmOnly) &&
+              revealedSpoilers[veilKey] && (
+                <button
+                  type="button"
+                  className="rvh-grimoire-rehide-btn"
+                  onClick={() => toggleRevealSpoiler(veilKey)}
+                >
+                  <IconEyeOff size={12} />
+                  <span>{t("grimoire.spoiler.hide")}</span>
+                </button>
+              )}
+          </div>
+        )}
+
+        <footer className="rvh-grimoire-page-footer">
+          <span>{t("grimoire.page.footer", { page: page.pageNumber })}</span>
+        </footer>
+      </div>
+    );
+  };
+
+  const renderChronicleChapterPage = (
+    page: GrimoirePage,
+    side: "left" | "right"
+  ): React.ReactNode => {
+    const veilKey = page.entityPath ?? page.id;
+    const isVeiled =
+      !gmViewEnabled &&
+      (page.isSpoiler || page.isGmOnly) &&
+      !revealedSpoilers[veilKey];
+
+    const session = page.entity?.type === "session" ? page.entity : undefined;
+    const isOpener = Boolean(page.isChapterOpener);
+    const hasContinuation =
+      page.partIndex !== undefined &&
+      page.partTotal !== undefined &&
+      page.partIndex < page.partTotal - 1;
+    const gmSecretRevealed = Boolean(revealedGmBlocks[page.id]);
+    const chapNum = String(page.chapterNumber ?? 1).padStart(2, "0");
+
+    // Literary book running headers: Left page = Book Title, Right page = Chapter Title
+    const runningLeft =
+      side === "left"
+        ? ownerTitle.toUpperCase()
+        : `${t("chronicle.chapter.eyebrow", { num: chapNum })} · ${page.title.toUpperCase()}`;
+
+    return (
+      <div
+        className={[
+          "rvh-grimoire-page-inner",
+          "rvh-grimoire-page--chronicle",
+          isOpener ? "rvh-chronicle-opener" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <div className="rvh-grimoire-running-head rvh-chronicle-running-head">
+          <span>{runningLeft}</span>
+          {page.partTotal && page.partTotal > 1 && (
+            <span className="rvh-grimoire-part-indicator">
+              {(page.partIndex ?? 0) + 1}/{page.partTotal}
+            </span>
+          )}
+        </div>
+
+        {isVeiled ? (
+          renderSpoilerVeil(page)
+        ) : (
+          <div className="rvh-grimoire-prose-scroll rvh-chronicle-prose-scroll">
+            {isOpener && (
+              <header className="rvh-chronicle-chapter-header">
+                <span className="rvh-chronicle-chapter-num">
+                  {t("chronicle.chapter.eyebrow", { num: chapNum })}
+                </span>
+                <h2 className="rvh-chronicle-chapter-title">{page.title}</h2>
+                <div className="rvh-chronicle-chapter-meta">
+                  {session?.date && <span>{session.date}</span>}
+                  {session?.date && page.readingMinutes ? <span>·</span> : null}
+                  {page.wordCount && page.readingMinutes ? (
+                    <span>
+                      {t("chronicle.chapter.readingMeta", {
+                        words: page.wordCount,
+                        minutes: page.readingMinutes,
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+                <div
+                  className="rvh-grimoire-ornament-rule rvh-chronicle-ornament"
+                  aria-hidden="true"
+                >
+                  <span />
+                  <IconFeather size={12} />
+                  <span />
+                </div>
+              </header>
+            )}
+
+            {page.markdown && page.markdown.trim().length > 0 ? (
+              <MarkdownBody
+                markdown={page.markdown}
+                sourcePath={page.entityPath ?? ownerPath}
+                className="rvh-grimoire-markdown rvh-chronicle-markdown"
+                onInternalLinkClick={handleJumpToEntityByName}
+                enableInlineSpoilers={true}
+              />
+            ) : (
+              <p className="rvh-grimoire-muted-note">
+                {t("grimoire.page.noBody")}
+              </p>
+            )}
+
+            {page.hasHiddenGmSecrets && page.hiddenGmSecretsMarkdown && (
+              <div className="rvh-grimoire-gm-secret-box">
+                {gmSecretRevealed ? (
+                  <>
+                    <div className="rvh-grimoire-gm-secret-bar">
+                      <span className="rvh-grimoire-gm-secret-label">
+                        <IconUnlock size={12} />
+                        <span>{t("book.gmSecret")}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="rvh-grimoire-gm-toggle-btn"
+                        onClick={() => toggleRevealGmBlock(page.id)}
+                      >
+                        <IconEyeOff size={12} />
+                        <span>{t("grimoire.spoiler.hide")}</span>
+                      </button>
+                    </div>
+                    <MarkdownBody
+                      markdown={page.hiddenGmSecretsMarkdown}
+                      sourcePath={page.entityPath ?? ownerPath}
+                      className="rvh-grimoire-markdown rvh-chronicle-markdown rvh-grimoire-markdown--secret"
+                      onInternalLinkClick={handleJumpToEntityByName}
+                      enableInlineSpoilers={true}
+                    />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="rvh-grimoire-gm-veil-btn"
+                    onClick={() => toggleRevealGmBlock(page.id)}
+                  >
+                    <IconLock size={14} />
+                    <span className="rvh-grimoire-gm-veil-text">
+                      <strong>{t("grimoire.spoiler.gmBlockTitle")}</strong>
+                      <span>{t("grimoire.spoiler.gmBlockReveal")}</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {hasContinuation && (
+              <div className="rvh-grimoire-continues">
+                {t("grimoire.page.continues")}
+              </div>
+            )}
+          </div>
+        )}
+
+        <footer className="rvh-grimoire-page-footer">
+          <span>{page.pageNumber}</span>
+        </footer>
+      </div>
+    );
+  };
+
+  const renderMarkdownContentPage = (page: GrimoirePage): React.ReactNode => {
+    const veilKey = page.entityPath ?? page.id;
+    const isVeiled =
+      !gmViewEnabled &&
+      (page.isSpoiler || page.isGmOnly) &&
+      !revealedSpoilers[veilKey];
+
+    const isSessionFirst =
+      page.kind === "session-page" && (page.partIndex ?? 0) === 0;
+    const isSessionLast =
+      page.kind === "session-page" &&
+      (page.partIndex ?? 0) === (page.partTotal ?? 1) - 1;
+    const session = page.entity?.type === "session" ? page.entity : undefined;
+    const isSatelliteFirst =
+      page.kind === "satellite-page" && (page.partIndex ?? 0) === 0;
+    const isLoreFirst =
+      page.kind === "entity-lore" && (page.partIndex ?? 0) === 0;
+    const isLoreLast =
+      page.kind === "entity-lore" &&
+      (page.partIndex ?? 0) === (page.partTotal ?? 1) - 1;
+    const hasContinuation =
+      page.partIndex !== undefined &&
+      page.partTotal !== undefined &&
+      page.partIndex < page.partTotal - 1;
+    const gmSecretRevealed = Boolean(revealedGmBlocks[page.id]);
+
+    // P0 Fix: strictly deduplicated connection chips by normalized entity path
+    const loreBacklinks =
+      isLoreLast && page.entity
+        ? index.backlinksByPath[page.entity.path]
+        : undefined;
+    const loreConnections = collectUniqueBacklinkConnections(loreBacklinks, {
+      gmViewEnabled,
+      limit: 8,
+      excludePath: page.entity?.path,
+    });
+
+    return (
+      <div className="rvh-grimoire-page-inner rvh-grimoire-page--content">
+        <div className="rvh-grimoire-running-head">
+          <span>{page.runningHeader}</span>
+          {page.partTotal && page.partTotal > 1 && (
+            <span className="rvh-grimoire-part-indicator">
+              {(page.partIndex ?? 0) + 1}/{page.partTotal}
+            </span>
+          )}
+        </div>
+
+        {isVeiled ? (
+          renderSpoilerVeil(page)
+        ) : (
+          <div className="rvh-grimoire-prose-scroll">
+            {isSessionFirst && session && (
+              <header className="rvh-grimoire-session-header">
+                <div className="rvh-grimoire-session-eyebrow">
+                  <span>
+                    {session.chapter ||
+                      `${t("entityType.session")} ${String(session.number || 0).padStart(2, "0")}`}
+                  </span>
+                  {session.act && (
+                    <>
+                      <span>·</span>
+                      <span>{session.act}</span>
+                    </>
+                  )}
+                  {session.date && (
+                    <>
+                      <span>·</span>
+                      <span>{session.date}</span>
+                    </>
+                  )}
+                </div>
+                <h2 className="rvh-grimoire-session-title">{session.title}</h2>
+                {session.locations.length > 0 && (
+                  <div className="rvh-grimoire-loc-row">
+                    {session.locations.map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        className="rvh-grimoire-loc-chip"
+                        onClick={() => handleJumpToEntityByName(loc)}
+                      >
+                        <IconMapPin size={10} />
+                        <span>{loc}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="rvh-grimoire-entity-rule" aria-hidden="true" />
+              </header>
+            )}
+
+            {isSatelliteFirst && (
+              <header className="rvh-grimoire-session-header">
+                <div className="rvh-grimoire-session-eyebrow">
+                  <span>
+                    {t(`party.satelliteKind.${page.satelliteKind ?? "notes"}`)}
+                  </span>
+                </div>
+                <h2 className="rvh-grimoire-session-title">{page.title}</h2>
+                <div className="rvh-grimoire-entity-rule" aria-hidden="true" />
+              </header>
+            )}
+
+            {isLoreFirst && (
+              <div className="rvh-grimoire-lore-heading">
+                <span>{t("grimoire.profile.biography")}</span>
+              </div>
+            )}
+
+            {page.markdown && page.markdown.trim().length > 0 ? (
+              <MarkdownBody
+                markdown={page.markdown}
+                sourcePath={page.entityPath ?? ownerPath}
+                className="rvh-grimoire-markdown"
+                onInternalLinkClick={handleJumpToEntityByName}
+                enableInlineSpoilers={true}
+              />
+            ) : (
+              <p className="rvh-grimoire-muted-note">
+                {page.kind === "session-page" && page.hasFullChronicle
+                  ? t("book.briefEmptyFallback")
+                  : t("grimoire.page.noBody")}
+              </p>
+            )}
+
+            {/* Hidden GM-Secret Revealable Block in Table Mode */}
+            {page.hasHiddenGmSecrets && page.hiddenGmSecretsMarkdown && (
+              <div className="rvh-grimoire-gm-secret-box">
+                {gmSecretRevealed ? (
+                  <>
+                    <div className="rvh-grimoire-gm-secret-bar">
+                      <span className="rvh-grimoire-gm-secret-label">
+                        <IconUnlock size={12} />
+                        <span>{t("book.gmSecret")}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="rvh-grimoire-gm-toggle-btn"
+                        onClick={() => toggleRevealGmBlock(page.id)}
+                      >
+                        <IconEyeOff size={12} />
+                        <span>{t("grimoire.spoiler.hide")}</span>
+                      </button>
+                    </div>
+                    <MarkdownBody
+                      markdown={page.hiddenGmSecretsMarkdown}
+                      sourcePath={page.entityPath ?? ownerPath}
+                      className="rvh-grimoire-markdown rvh-grimoire-markdown--secret"
+                      onInternalLinkClick={handleJumpToEntityByName}
+                      enableInlineSpoilers={true}
+                    />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="rvh-grimoire-gm-veil-btn"
+                    onClick={() => toggleRevealGmBlock(page.id)}
+                  >
+                    <IconLock size={14} />
+                    <span className="rvh-grimoire-gm-veil-text">
+                      <strong>{t("grimoire.spoiler.gmBlockTitle")}</strong>
+                      <span>{t("grimoire.spoiler.gmBlockReveal")}</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Subtle literary link from Cadernos session -> Crônica chapter */}
+            {isSessionLast &&
+              session &&
+              page.hasFullChronicle &&
+              onOpenInChronicle && (
+                <div className="rvh-grimoire-chronicle-link-wrap">
+                  <button
+                    type="button"
+                    className="rvh-grimoire-chronicle-link"
+                    onClick={() => onOpenInChronicle(session.path)}
+                  >
+                    <IconFeather size={13} />
+                    <span>{t("chronicle.notebookLinkHint")}</span>
+                  </button>
+                </div>
+              )}
+
+            {loreConnections.length > 0 && (
+              <section className="rvh-grimoire-connections-box">
+                <h3 className="rvh-grimoire-mini-heading">
+                  {t("grimoire.profile.connections")}
+                </h3>
+                <div className="rvh-grimoire-conn-pills">
+                  {loreConnections.map((ref) => (
+                    <button
+                      key={ref.path}
+                      type="button"
+                      className="rvh-grimoire-conn-pill"
+                      onClick={() => {
+                        if (!handleJumpToEntityByPath(ref.path)) {
+                          void openNote(ref.path);
+                        }
+                      }}
+                    >
+                      <span>{ref.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {hasContinuation && (
+              <div className="rvh-grimoire-continues">
+                {t("grimoire.page.continues")}
+              </div>
+            )}
+          </div>
+        )}
+
+        <footer className="rvh-grimoire-page-footer">
+          <span>{t("grimoire.page.footer", { page: page.pageNumber })}</span>
+        </footer>
+      </div>
+    );
+  };
+
+  const renderLeafContent = (
+    page: GrimoirePage | null,
+    side: "left" | "right"
+  ): React.ReactNode => {
+    if (!page) {
+      return (
+        <div className="rvh-grimoire-page-inner rvh-grimoire-page--blank">
+          <div className="rvh-grimoire-blank-colophon">
+            {isChronicle ? (
+              <IconFeather size={30} />
+            ) : (
+              <GrimoireEmblemIcon emblem={localConfig.emblem} size={30} />
+            )}
+            <span>
+              {t("grimoire.page.blankOrnament", { campaign: ownerTitle })}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
+    switch (page.kind) {
+      case "toc":
+        return renderTocPage(page);
+      case "entity-profile":
+        return renderEntityProfilePage(page);
+      case "chronicle-chapter":
+        return renderChronicleChapterPage(page, side);
+      case "session-page":
+      case "entity-lore":
+      case "satellite-page":
+        return renderMarkdownContentPage(page);
+      default:
+        return null;
+    }
+  };
+
+  const grimoireStyle = useMemo(
+    () =>
+      ({
+        "--rvh-grimoire-cover": localConfig.coverColor,
+        "--rvh-g-font-scale": String(fontScale),
+      }) as React.CSSProperties,
+    [localConfig.coverColor, fontScale]
+  );
+
+  const adjustFontScale = useCallback(
+    (delta: number) => {
+      const next =
+        Math.round(Math.min(1.35, Math.max(0.85, fontScale + delta)) * 100) /
+        100;
+      if (next !== fontScale) {
+        void updateSettings({ grimoireFontScale: next });
+      }
+    },
+    [fontScale, updateSettings]
+  );
+
+  const isCoverView = Boolean(currentSpread?.isCover) && coverPhase !== "closing";
+
+  const activeFlip = coverPhase === "idle" ? flipState : null;
+
+  const staticLeftPage = useMemo<GrimoirePage | null>(() => {
+    if (activeFlip && !activeFlip.settling) {
+      if (singlePageMode) {
+        return activeFlip.direction === "next"
+          ? activeFlip.toSpread.left
+          : activeFlip.fromSpread.left;
+      }
+      return activeFlip.direction === "next"
+        ? activeFlip.fromSpread.left
+        : activeFlip.toSpread.left;
+    }
+    return currentSpread?.left ?? null;
+  }, [activeFlip, singlePageMode, currentSpread]);
+
+  const staticRightPage = useMemo<GrimoirePage | null>(() => {
+    if (singlePageMode) return null;
+    if (activeFlip && !activeFlip.settling) {
+      return activeFlip.direction === "next"
+        ? activeFlip.toSpread.right
+        : activeFlip.fromSpread.right;
+    }
+    return currentSpread?.right ?? null;
+  }, [activeFlip, singlePageMode, currentSpread]);
+
+  const chronicleCoverSubtitle =
+    book.totalChapters === 1
+      ? t("shelf.chronicle.coverSubtitleSingular")
+      : book.totalChapters > 1
+      ? t("shelf.chronicle.coverSubtitle", { chapters: book.totalChapters })
+      : t("shelf.chronicle.noChaptersBadge");
+
+  const resolvedCoverImageUrl = useMemo(
+    () => resolveImageSrc(localConfig.coverImage, ownerPath),
+    [resolveImageSrc, localConfig.coverImage, ownerPath]
+  );
+
+  const coverTitleId = `rvh-cover-title-${ownerSlug}`;
+
+  const coverEyebrow = isCharacterBook
+    ? campaign?.title ||
+      character?.campaign ||
+      t("shelf.characters.journalBadge")
+    : isChronicle
+    ? t("chronicle.toc.subtitle")
+    : campaign?.system ?? "RPG";
+
+  const coverSubtitle = isCharacterBook
+    ? [
+        character?.className,
+        character?.level !== undefined
+          ? t("party.levelShort", { level: character.level })
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ") || character?.player
+    : isChronicle
+    ? chronicleCoverSubtitle
+    : campaign?.setting || undefined;
+
+  const coverFooter: React.ReactNode = isCharacterBook ? (
+    <>
+      <span>
+        {t("grimoire.cover.pagesCount", { count: book.totalContentPages })}
+      </span>
+      {campaignEntities.sessions.length > 0 && (
+        <>
+          <span>·</span>
+          <span>
+            {t("storefront.kpi.sessions")}: {campaignEntities.sessions.length}
+          </span>
+        </>
+      )}
+    </>
+  ) : isChronicle ? (
+    book.totalWords > 0 ? (
+      <>
+        <span>{t("shelf.chronicle.words", { words: book.totalWords })}</span>
+        <span>·</span>
+        <span>
+          {t("shelf.chronicle.readingTime", {
+            minutes: book.totalReadingMinutes,
+          })}
+        </span>
+      </>
+    ) : (
+      <span>{t("shelf.chronicle.noChaptersBadge")}</span>
+    )
+  ) : (
+    <>
+      <span>
+        {t("storefront.kpi.sessions")}: {campaignEntities.sessions.length}
+      </span>
+      <span>·</span>
+      <span>
+        {t("grimoire.cover.pagesCount", { count: book.totalContentPages })}
+      </span>
+    </>
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      className={[
+        "rvh-grimoire-root",
+        "rvh-grimoire-root--immersive",
+        isChronicle
+          ? "rvh-grimoire-root--chronicle"
+          : "rvh-grimoire-root--notebook",
+        singlePageMode ? "rvh-grimoire-root--single" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-paper={localConfig.paperStyle}
+      data-corners={localConfig.cornerStyle}
+      style={grimoireStyle}
+    >
+      {/* Single Slim Immersive Utility Bar (~42px) */}
+      <div className="rvh-grimoire-topbar rvh-grimoire-topbar--slim">
+        <div className="rvh-grimoire-topbar-left">
+          {/* History Back / Forward */}
+          <div className="rvh-history-controls">
+            <button
+              type="button"
+              className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
+              onClick={onGoBack}
+              disabled={!canGoBack}
+              title={t("nav.backHistory")}
+              aria-label={t("nav.backHistory")}
+            >
+              <IconArrowLeft size={14} />
+            </button>
+            <button
+              type="button"
+              className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
+              onClick={onGoForward}
+              disabled={!canGoForward}
+              title={t("nav.forwardHistory")}
+              aria-label={t("nav.forwardHistory")}
+            >
+              <IconArrowRight size={14} />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="rvh-btn rvh-btn--ghost rvh-btn--sm rvh-slim-shelf-btn"
+            onClick={onBackToShelf}
+          >
+            <IconChevronLeft size={13} />
+            <span>{t("nav.backToShelf")}</span>
+          </button>
+
+          {/* Compact 3-Mode Switcher Pills */}
+          <div className="rvh-segmented rvh-slim-mode-switch" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="rvh-seg-btn"
+              onClick={() => onSwitchTopMode("hub")}
+            >
+              <IconCompass size={12} />
+              <span>{t("nav.modeHub")}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isChronicle}
+              className={
+                !isChronicle
+                  ? "rvh-seg-btn rvh-seg-btn--active"
+                  : "rvh-seg-btn"
+              }
+              onClick={() => onSwitchTopMode("notebooks")}
+            >
+              <IconBookOpen size={12} />
+              <span>{t("nav.modeNotebooks")}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isChronicle}
+              className={
+                isChronicle
+                  ? "rvh-seg-btn rvh-seg-btn--active"
+                  : "rvh-seg-btn"
+              }
+              onClick={() => onSwitchTopMode("chronicle")}
+            >
+              <IconFeather size={12} />
+              <span>{t("nav.modeChronicle")}</span>
+            </button>
+          </div>
+
+          {activeBriefModes && !isCoverView && (
+            <div
+              className="rvh-segmented rvh-layer-switcher"
+              role="tablist"
+            >
+              <span className="rvh-layer-icon" aria-hidden="true">
+                <IconLayers size={12} />
+              </span>
+              {activeBriefModes.map((bm) => (
+                <button
+                  key={bm}
+                  type="button"
+                  role="tab"
+                  aria-selected={briefMode === bm}
+                  className={
+                    briefMode === bm
+                      ? "rvh-seg-btn rvh-seg-btn--active"
+                      : "rvh-seg-btn"
+                  }
+                  onClick={() => setBriefMode(bm)}
+                >
+                  {briefModeLabel(bm)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rvh-grimoire-topbar-right">
+          {/* Quick Font Scale Control (A- / A / A+) */}
+          {!isCoverView && (
+            <div
+              className="rvh-segmented rvh-grimoire-font-switch"
+              role="group"
+            >
+              <button
+                type="button"
+                className="rvh-seg-btn"
+                onClick={() => adjustFontScale(-0.1)}
+                disabled={fontScale <= 0.85}
+                title={t("grimoire.font.smaller")}
+                aria-label={t("grimoire.font.smaller")}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                className={
+                  fontScale === 1
+                    ? "rvh-seg-btn rvh-seg-btn--active"
+                    : "rvh-seg-btn"
+                }
+                onClick={() => void updateSettings({ grimoireFontScale: 1 })}
+                title={t("grimoire.font.reset")}
+              >
+                {Math.round(fontScale * 100)}%
+              </button>
+              <button
+                type="button"
+                className="rvh-seg-btn"
+                onClick={() => adjustFontScale(0.1)}
+                disabled={fontScale >= 1.35}
+                title={t("grimoire.font.larger")}
+                aria-label={t("grimoire.font.larger")}
+              >
+                A+
+              </button>
+            </div>
+          )}
+
+          {/* Quick Paper Selector */}
+          <div
+            className="rvh-segmented rvh-grimoire-paper-switch"
+            role="group"
+          >
+            {GRIMOIRE_PAPER_STYLES.map((paper: GrimoirePaperStyle) => (
+              <button
+                key={paper}
+                type="button"
+                className={
+                  localConfig.paperStyle === paper
+                    ? "rvh-seg-btn rvh-seg-btn--active"
+                    : "rvh-seg-btn"
+                }
+                onClick={() =>
+                  void persistGrimoireConfig({ ...localConfig, paperStyle: paper })
+                }
+                title={t(`grimoire.paper.${paper}Desc`)}
+              >
+                {t(`grimoire.paper.${paper}`)}
+              </button>
+            ))}
+          </div>
+
+          {/* 1 Page / 2 Pages Toggle (Desktop) */}
+          {!autoSinglePage && !isCoverView && (
+            <button
+              type="button"
+              className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-layout-toggle"
+              onClick={() =>
+                setManualSinglePage((prev) => (prev === true ? false : true))
+              }
+              title={t("grimoire.layout.toggleTitle")}
+            >
+              <IconLayoutColumns size={13} />
+              <span>
+                {singlePageMode
+                  ? t("grimoire.layout.twoPages")
+                  : t("grimoire.layout.onePage")}
+              </span>
+            </button>
+          )}
+
+          {(!isCoverView || customizerOpen) && (
+            <button
+              type="button"
+              className={
+                customizerOpen && isCoverView
+                  ? "rvh-btn rvh-btn--sm rvh-grimoire-studio-toggle rvh-grimoire-studio-toggle--active"
+                  : "rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-studio-toggle"
+              }
+              onClick={() => {
+                if (!isCoverView) {
+                  cancelCoverAnimation();
+                  cancelFlipAnimation();
+                  activePageIdRef.current = "grimoire:cover";
+                  setSpreadIndex(0);
+                  setCustomizerOpen(true);
+                } else {
+                  setCustomizerOpen((prev) => !prev);
+                }
+              }}
+              title={
+                customizerOpen && isCoverView
+                  ? t("grimoire.closeStudio")
+                  : t("grimoire.customizeCover")
+              }
+            >
+              <IconPalette size={13} />
+              <span>
+                {customizerOpen && isCoverView
+                  ? t("grimoire.closeStudio")
+                  : singlePageMode
+                  ? t("grimoire.customizeCoverShort")
+                  : t("grimoire.customizeCover")}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-open-note-btn"
+            onClick={() => void openNote(activeNotePath)}
+            title={t("action.openNote")}
+            aria-label={t("action.openNote")}
+          >
+            <IconExternalLink size={13} />
+            {!singlePageMode && <span>{t("action.openNote")}</span>}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Desk / Book Stage */}
+      <div
+        className={
+          isCoverView
+            ? "rvh-grimoire-desk rvh-grimoire-desk--cover"
+            : "rvh-grimoire-desk rvh-grimoire-desk--open"
+        }
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        {isCoverView ? (
+          /* ================= SCREEN 0: 3D CLOSED BOOK COVER ================= */
+          <div
+            className={
+              customizerOpen
+                ? "rvh-grimoire-cover-stage rvh-grimoire-cover-stage--with-studio"
+                : "rvh-grimoire-cover-stage"
+            }
+          >
+            <div className="rvh-grimoire-cover-column">
+              <article
+                className={[
+                  "rvh-grimoire-cover-3d",
+                  isChronicle ? "rvh-grimoire-cover-3d--chronicle" : "",
+                  resolvedCoverImageUrl
+                    ? "rvh-grimoire-cover-3d--custom-image"
+                    : "",
+                  `rvh-cover-corners--${localConfig.cornerStyle}`,
+                  `rvh-cover-clasp--${localConfig.claspStyle}`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                role="button"
+                tabIndex={0}
+                onClick={() => navigateToSpread(1, "next")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigateToSpread(1, "next");
+                  }
+                }}
+                aria-labelledby={coverTitleId}
+              >
+                <GrimoireCoverArt
+                  variant="closed"
+                  config={localConfig}
+                  coverImageUrl={resolvedCoverImageUrl}
+                  isChronicle={isChronicle}
+                  eyebrow={coverEyebrow}
+                  title={ownerTitle}
+                  titleId={coverTitleId}
+                  subtitle={coverSubtitle}
+                  footer={coverFooter}
+                />
+              </article>
+
+              {/* Cover Primary Action Row */}
+              <div className="rvh-cover-actions">
+                <button
+                  type="button"
+                  className="rvh-grimoire-open-btn"
+                  onClick={() => navigateToSpread(1, "next")}
+                >
+                  {isChronicle ? (
+                    <IconFeather size={15} />
+                  ) : (
+                    <IconBookOpen size={15} />
+                  )}
+                  <span>
+                    {isCharacterBook
+                      ? t("grimoire.openJournal")
+                      : isChronicle
+                      ? t("chronicle.openBook")
+                      : t("grimoire.openBook")}
+                  </span>
+                </button>
+                {!customizerOpen && (
+                  <button
+                    type="button"
+                    className="rvh-grimoire-customize-btn"
+                    onClick={() => setCustomizerOpen(true)}
+                  >
+                    <IconPalette size={14} />
+                    <span>{t("grimoire.customizeCover")}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {customizerOpen && (
+              <BookCoverCustomizer
+                config={localConfig}
+                ownerKind={ownerKind}
+                ownerSlug={ownerSlug}
+                sourcePath={ownerPath}
+                saving={savingConfig}
+                savedJustNow={savedJustNow}
+                onChange={(next) => void persistGrimoireConfig(next)}
+                onClose={() => setCustomizerOpen(false)}
+              />
+            )}
+          </div>
+        ) : (
+          /* ================= OPEN BOOK SPREAD ================= */
+          <div
+            className={[
+              "rvh-grimoire-open-stage",
+              coverPhase === "opening" ? "rvh-grimoire-open-stage--opening" : "",
+              coverPhase === "closing" ? "rvh-grimoire-open-stage--closing" : "",
+              coverPhase !== "idle" && !singlePageMode
+                ? "rvh-grimoire-open-stage--cover-2p"
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            {/* Compact Horizontal Ribbon Tabs in Single-Page Mobile/Tablet Mode */}
+            {singlePageMode && (
+              <nav className="rvh-grimoire-mobile-tabs">
+                {book.tabs.map((tab) => {
+                  const active = isTabActive(tab);
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={
+                        active
+                          ? "rvh-grimoire-mobile-tab rvh-grimoire-mobile-tab--active"
+                          : "rvh-grimoire-mobile-tab"
+                      }
+                      style={
+                        { "--rvh-tab-color": tab.color } as React.CSSProperties
+                      }
+                      onClick={() => handleJumpToTab(tab)}
+                    >
+                      {getTabLabel(tab)}
+                    </button>
+                  );
+                })}
+              </nav>
+            )}
+
+            <div className="rvh-grimoire-book-assembly">
+              {/* Physical Open Leather Board Binding (STRICTLY VIEWPORT-LOCKED!) */}
+              <div
+                className={[
+                  "rvh-grimoire-board",
+                  `rvh-board-corners--${localConfig.cornerStyle}`,
+                  singlePageMode ? "rvh-grimoire-board--single" : "",
+                  coverPhase !== "idle" && !singlePageMode
+                    ? `rvh-grimoire-board--cover-${coverPhase}`
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                {/* Left Stacked Paper Edges */}
+                {!singlePageMode && (
+                  <div
+                    className="rvh-grimoire-edge-stack rvh-grimoire-edge-stack--left"
+                    aria-hidden="true"
+                  />
+                )}
+
+                {/* Open Spread Paper Surface */}
+                <div
+                  className="rvh-grimoire-spread"
+                  data-paper={localConfig.paperStyle}
+                >
+                  {/* Subtle Paper Grain Overlay */}
+                  <div className="rvh-grimoire-paper-grain" aria-hidden="true" />
+
+                  {/* Left (or Single) Page */}
+                  <article className="rvh-grimoire-leaf rvh-grimoire-leaf--left">
+                    {renderLeafContent(staticLeftPage, "left")}
+                  </article>
+
+                  {/* Center Gutter Shadow & Right Page (Desktop 2-Page Spread) */}
+                  {!singlePageMode && (
+                    <>
+                      <div className="rvh-grimoire-gutter" aria-hidden="true" />
+                      <article className="rvh-grimoire-leaf rvh-grimoire-leaf--right">
+                        {renderLeafContent(staticRightPage, "right")}
+                      </article>
+                    </>
+                  )}
+
+                  {/* Dynamic Cast Shadow beneath Turning Page */}
+                  {activeFlip && (
+                    <div
+                      key={`shadow-${activeFlip.nonce}`}
+                      className={`rvh-grimoire-flip-shadow rvh-grimoire-flip-shadow--${activeFlip.direction}`}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Dynamic Cast Shadow beneath Opening/Closing Hardcover */}
+                  {coverPhase !== "idle" && (
+                    <div
+                      className={`rvh-grimoire-cover-shadow rvh-grimoire-cover-shadow--${coverPhase}`}
+                      aria-hidden="true"
+                    />
+                  )}
+
+                  {/* Dedicated Calibrated 3D Stage (isolated from spread's overflow:hidden so preserve-3d & backface-visibility never flatten!) */}
+                  {(activeFlip || coverPhase !== "idle") && (
+                    <div className="rvh-grimoire-3d-stage" aria-hidden="true">
+                      {/* Real Two-Sided 3D Flipbook Page Turn */}
+                      {activeFlip && (
+                        <div
+                          key={`leaf-${activeFlip.nonce}`}
+                          className={`rvh-grimoire-flip-leaf rvh-grimoire-flip-leaf--${activeFlip.direction}`}
+                        >
+                          {singlePageMode ? (
+                            <>
+                              <div className="rvh-flip-face rvh-flip-face--front rvh-grimoire-leaf rvh-grimoire-leaf--left">
+                                {renderLeafContent(
+                                  activeFlip.direction === "next"
+                                    ? activeFlip.fromSpread.left
+                                    : activeFlip.toSpread.left,
+                                  "left"
+                                )}
+                                <div className="rvh-flip-sheen rvh-flip-sheen--front" />
+                              </div>
+                              <div className="rvh-flip-face rvh-flip-face--back rvh-flip-face--blank-back">
+                                <div className="rvh-flip-sheen rvh-flip-sheen--back" />
+                              </div>
+                            </>
+                          ) : activeFlip.direction === "next" ? (
+                            <>
+                              <div className="rvh-flip-face rvh-flip-face--front rvh-grimoire-leaf rvh-grimoire-leaf--right">
+                                {renderLeafContent(
+                                  activeFlip.fromSpread.right ?? null,
+                                  "right"
+                                )}
+                                <div className="rvh-flip-sheen rvh-flip-sheen--front" />
+                              </div>
+                              <div className="rvh-flip-face rvh-flip-face--back rvh-grimoire-leaf rvh-grimoire-leaf--left">
+                                {renderLeafContent(
+                                  activeFlip.toSpread.left ?? null,
+                                  "left"
+                                )}
+                                <div className="rvh-flip-sheen rvh-flip-sheen--back" />
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="rvh-flip-face rvh-flip-face--front rvh-grimoire-leaf rvh-grimoire-leaf--left">
+                                {renderLeafContent(
+                                  activeFlip.fromSpread.left ?? null,
+                                  "left"
+                                )}
+                                <div className="rvh-flip-sheen rvh-flip-sheen--front" />
+                              </div>
+                              <div className="rvh-flip-face rvh-flip-face--back rvh-grimoire-leaf rvh-grimoire-leaf--right">
+                                {renderLeafContent(
+                                  activeFlip.toSpread.right ?? null,
+                                  "right"
+                                )}
+                                <div className="rvh-flip-sheen rvh-flip-sheen--back" />
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Physically Faithful 3D Hardcover Open / Close (opacity: 1 constant!) */}
+                      {coverPhase !== "idle" && (
+                        <div
+                          className={`rvh-grimoire-cover-swing rvh-grimoire-cover-swing--${coverPhase}`}
+                        >
+                          {/* Outer Hardcover Front Face (visible 0deg -> -90deg) — 100% Unified Cover Art */}
+                          <div className="rvh-cover-swing-face rvh-cover-swing-face--front">
+                            <GrimoireCoverArt
+                              variant="swing"
+                              config={localConfig}
+                              coverImageUrl={resolvedCoverImageUrl}
+                              isChronicle={isChronicle}
+                              eyebrow={coverEyebrow}
+                              title={ownerTitle}
+                              subtitle={coverSubtitle}
+                              footer={coverFooter}
+                              showPageEdges={false}
+                            />
+                          </div>
+
+                          {/* Back Face (visible -90deg -> -180deg): Real Left Page on Desktop, Endpaper on Single-Page */}
+                          {!singlePageMode ? (
+                            <div className="rvh-cover-swing-face rvh-cover-swing-face--back rvh-cover-swing-face--paper rvh-grimoire-leaf rvh-grimoire-leaf--left">
+                              {renderLeafContent(
+                                currentSpread?.left ?? null,
+                                "left"
+                              )}
+                              <div className="rvh-flip-sheen rvh-flip-sheen--back" />
+                            </div>
+                          ) : (
+                            <div className="rvh-cover-swing-face rvh-cover-swing-face--back">
+                              <div className="rvh-cover-endpaper-frame">
+                                <span className="rvh-cover-endpaper-crest">
+                                  {isChronicle ? (
+                                    <IconFeather size={26} />
+                                  ) : (
+                                    <GrimoireEmblemIcon
+                                      emblem={localConfig.emblem}
+                                      size={28}
+                                    />
+                                  )}
+                                </span>
+                                <span className="rvh-cover-endpaper-exlibris">
+                                  {ownerTitle}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Clickable Side Hotspots with Subtle Page-Corner Curl */}
+                  {spreadIndex > 0 && (
+                    <button
+                      type="button"
+                      className="rvh-grimoire-edge-btn rvh-grimoire-edge-btn--prev"
+                      onClick={handlePrevSpread}
+                      title={t("grimoire.nav.prev")}
+                    >
+                      <IconChevronLeft size={20} />
+                      <span
+                        className="rvh-grimoire-corner-curl rvh-grimoire-corner-curl--prev"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+                  {spreadIndex < totalSpreads - 1 && (
+                    <button
+                      type="button"
+                      className="rvh-grimoire-edge-btn rvh-grimoire-edge-btn--next"
+                      onClick={handleNextSpread}
+                      title={t("grimoire.nav.next")}
+                    >
+                      <IconChevronRight size={20} />
+                      <span
+                        className="rvh-grimoire-corner-curl rvh-grimoire-corner-curl--next"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
+                </div>
+
+                {/* Right Stacked Paper Edges */}
+                <div
+                  className="rvh-grimoire-edge-stack rvh-grimoire-edge-stack--right"
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Sticky Tabs Attached to Outer Right Edge (Desktop) */}
+              {!singlePageMode && (
+                <nav className="rvh-grimoire-sticky-tabs">
+                  {book.tabs.map((tab, tabIdx) => {
+                    const active = isTabActive(tab);
+                    const label = getTabLabel(tab);
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        className={
+                          active
+                            ? "rvh-grimoire-sticky-tab rvh-grimoire-sticky-tab--active"
+                            : "rvh-grimoire-sticky-tab"
+                        }
+                        aria-current={active ? "page" : undefined}
+                        style={
+                          {
+                            "--rvh-tab-color": tab.color,
+                            "--rvh-tab-idx": String(tabIdx),
+                          } as React.CSSProperties
+                        }
+                        onClick={() => handleJumpToTab(tab)}
+                        title={label}
+                      >
+                        <span className="rvh-grimoire-sticky-label">
+                          {label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+            </div>
+
+            {/* Bottom Page Turn Bar */}
+            <div className="rvh-grimoire-nav-bar">
+              <button
+                type="button"
+                className="rvh-grimoire-nav-btn"
+                onClick={handlePrevSpread}
+                disabled={spreadIndex <= 0}
+              >
+                <IconChevronLeft size={15} />
+                <span>
+                  {spreadIndex === 1
+                    ? t("grimoire.closeToCover")
+                    : t("grimoire.nav.prev")}
+                </span>
+              </button>
+
+              <div className="rvh-grimoire-nav-center">
+                <button
+                  type="button"
+                  className="rvh-grimoire-nav-pill"
+                  onClick={() => navigateToSpread(0, "prev")}
+                  title={t("grimoire.closeToCover")}
+                >
+                  <IconBookClosed size={14} />
+                </button>
+                <span className="rvh-grimoire-nav-counter">{spreadLabel}</span>
+                {!singlePageMode && (
+                  <span className="rvh-grimoire-nav-hint">
+                    {t("grimoire.nav.keyboardHint")}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="rvh-grimoire-nav-btn"
+                onClick={handleNextSpread}
+                disabled={spreadIndex >= totalSpreads - 1}
+              >
+                <span>{t("grimoire.nav.next")}</span>
+                <IconChevronRight size={15} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {lightbox && (
+        <Lightbox
+          images={lightbox.images}
+          activeIndex={lightbox.index}
+          title={lightbox.title}
+          onChangeIndex={(nextIndex) =>
+            setLightbox((prev) => (prev ? { ...prev, index: nextIndex } : null))
+          }
+          onClose={() => setLightbox(null)}
+        />
+      )}
+    </div>
+  );
+};
