@@ -98,7 +98,7 @@ interface FlipTransitionState {
 const FLIP_TURN_DURATION_MS = 580;
 const FLIP_SETTLE_DURATION_MS = 45;
 const COVER_OPEN_DURATION_MS = 1050;
-const COVER_CLOSE_DURATION_MS = 760;
+const COVER_CLOSE_DURATION_MS = 840;
 
 export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   mode,
@@ -149,14 +149,24 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   const [satelliteBodies, setSatelliteBodies] = useState<
     Record<string, string>
   >({});
-  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [customizerOpen, setCustomizerOpen] = useState(
+    () => routePageAnchor === "grimoire:customizer"
+  );
   const [savingConfig, setSavingConfig] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [briefMode, setBriefMode] = useState<SessionBriefMode>("brief");
-  const [spreadIndex, setSpreadIndex] = useState<number>(0);
+  const [spreadIndex, setSpreadIndex] = useState<number>(() =>
+    routePageAnchor === "grimoire:customizer" ||
+    routePageAnchor === "grimoire:cover"
+      ? 0
+      : 1
+  );
   const [flipState, setFlipState] = useState<FlipTransitionState | null>(null);
   const [coverPhase, setCoverPhase] = useState<"idle" | "opening" | "closing">(
-    "idle"
+    () =>
+      !routePageAnchor && !routeSessionPath && !prefersReducedMotion()
+        ? "opening"
+        : "idle"
   );
   const [autoSinglePage, setAutoSinglePage] = useState<boolean>(() =>
     typeof document !== "undefined"
@@ -185,8 +195,10 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   const flipSettleTimerRef = useRef<number | null>(null);
   const coverTimerRef = useRef<number | null>(null);
   const activePageIdRef = useRef<string>("grimoire:cover");
+  const returnSpreadRef = useRef<number>(1);
   const prevSpreadDataRef = useRef<GrimoireSpreadsResult | null>(null);
   const lastSyncKeyRef = useRef<string>("");
+  const prevOwnerResetKeyRef = useRef<string>(`${ownerKey}|${mode}`);
 
   const singlePageMode = autoSinglePage || manualSinglePage === true;
 
@@ -210,18 +222,21 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     setCoverPhase("idle");
   }, []);
 
-  // Reset book-scoped defaults when switching campaigns, characters, or modes
+  // Reset book-scoped defaults ONLY when switching to a different campaign/character/mode
+  // (never on initial mount, so coverPhase="opening" paints on Frame 0 with ZERO white flash!)
   useEffect(() => {
+    const nextResetKey = `${ownerKey}|${mode}`;
+    if (prevOwnerResetKeyRef.current === nextResetKey) return;
+    prevOwnerResetKeyRef.current = nextResetKey;
+
     cancelCoverAnimation();
     cancelFlipAnimation();
     setLocalConfig(resolveCurrentConfig());
-    setCustomizerOpen(false);
+    setCustomizerOpen(routePageAnchor === "grimoire:customizer");
     setRevealedSpoilers({});
     setRevealedGmBlocks({});
-    if (!routePageAnchor && !routeSessionPath) {
-      activePageIdRef.current = "grimoire:cover";
-      setSpreadIndex(0);
-    }
+    returnSpreadRef.current = 1;
+    lastSyncKeyRef.current = "";
   }, [ownerKey, mode, cancelCoverAnimation, cancelFlipAnimation]);
 
   useEffect(() => {
@@ -459,11 +474,20 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
 
   const totalSpreads = spreadData.spreads.length;
 
-  // Apply external route anchor / session jump (from Hub, Back/Forward, or cross-tab jump)
+  // Apply external route anchor / session jump (or 1-click direct cover-open from Shelf!)
   useEffect(() => {
     const syncKey = `${mode}|${ownerKey}|${routeSyncNonce}|${routePageAnchor ?? ""}|${routeSessionPath ?? ""}`;
     if (lastSyncKeyRef.current === syncKey) return;
     lastSyncKeyRef.current = syncKey;
+
+    if (routePageAnchor === "grimoire:customizer") {
+      cancelCoverAnimation();
+      cancelFlipAnimation();
+      activePageIdRef.current = "grimoire:cover";
+      setSpreadIndex(0);
+      setCustomizerOpen(true);
+      return;
+    }
 
     let desiredPageId: string | undefined;
     if (routePageAnchor) {
@@ -491,6 +515,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
         spreadData,
         0
       );
+      setCustomizerOpen(false);
       if (
         desiredPageId === activePageIdRef.current &&
         targetIdx === spreadIndex
@@ -501,14 +526,30 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       cancelFlipAnimation();
       activePageIdRef.current = desiredPageId;
       setSpreadIndex(targetIdx);
-    } else if (routeSyncNonce > 0) {
-      if (spreadIndex === 0 && activePageIdRef.current === "grimoire:cover") {
-        return;
-      }
-      cancelCoverAnimation();
-      cancelFlipAnimation();
-      activePageIdRef.current = "grimoire:cover";
-      setSpreadIndex(0);
+      return;
+    }
+
+    // 1-Click Direct Open from Shelf -> open immediately to TOC (spread 1) with 3D cover-swing!
+    const openIdx = totalSpreads > 1 ? 1 : 0;
+    const openSpread = spreadData.spreads[openIdx];
+    const openAnchor =
+      openSpread?.left?.id ?? openSpread?.right?.id ?? "grimoire:cover";
+    cancelFlipAnimation();
+    if (coverTimerRef.current !== null) {
+      window.clearTimeout(coverTimerRef.current);
+      coverTimerRef.current = null;
+    }
+    setCustomizerOpen(false);
+    activePageIdRef.current = openAnchor;
+    setSpreadIndex(openIdx);
+    if (openIdx > 0 && !prefersReducedMotion()) {
+      setCoverPhase("opening");
+      coverTimerRef.current = window.setTimeout(() => {
+        coverTimerRef.current = null;
+        setCoverPhase("idle");
+      }, COVER_OPEN_DURATION_MS);
+    } else {
+      setCoverPhase("idle");
     }
   }, [
     mode,
@@ -516,6 +557,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     routePageAnchor,
     routeSessionPath,
     routeSyncNonce,
+    totalSpreads,
     book.entityPathToPageId,
     book.entityNameToPageId,
     spreadData,
@@ -650,21 +692,19 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
         return;
       }
 
-      // 2. Closing back to cover -> physically faithful reverse 3D cover-close
+      // 2. Closing book -> smooth reverse 3D cover-close, then return straight to Shelf!
       if (spreadIndex > 0 && clamped === 0) {
         setFlipState(null);
         if (!reduced) {
           setCoverPhase("closing");
           coverTimerRef.current = window.setTimeout(() => {
             coverTimerRef.current = null;
-            setSpreadIndex(0);
             setCoverPhase("idle");
-            commitAnchorToHistory(0);
+            onBackToShelf();
           }, COVER_CLOSE_DURATION_MS);
         } else {
           setCoverPhase("idle");
-          setSpreadIndex(0);
-          commitAnchorToHistory(0);
+          onBackToShelf();
         }
         return;
       }
@@ -708,6 +748,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       coverPhase,
       commitAnchorToHistory,
       spreadData.spreads,
+      onBackToShelf,
     ]
   );
 
@@ -1968,7 +2009,13 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
           <button
             type="button"
             className="rvh-btn rvh-btn--ghost rvh-btn--sm rvh-slim-shelf-btn"
-            onClick={onBackToShelf}
+            onClick={() => {
+              if (!isCoverView && spreadIndex > 0) {
+                navigateToSpread(0, "prev");
+              } else {
+                onBackToShelf();
+              }
+            }}
           >
             <IconChevronLeft size={13} />
             <span>{t("nav.backToShelf")}</span>
@@ -2139,13 +2186,15 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
               }
               onClick={() => {
                 if (!isCoverView) {
+                  returnSpreadRef.current = spreadIndex > 0 ? spreadIndex : 1;
                   cancelCoverAnimation();
                   cancelFlipAnimation();
                   activePageIdRef.current = "grimoire:cover";
                   setSpreadIndex(0);
                   setCustomizerOpen(true);
                 } else {
-                  setCustomizerOpen((prev) => !prev);
+                  setCustomizerOpen(false);
+                  navigateToSpread(returnSpreadRef.current, "next");
                 }
               }}
               title={
@@ -2212,11 +2261,11 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                   .join(" ")}
                 role="button"
                 tabIndex={0}
-                onClick={() => navigateToSpread(1, "next")}
+                onClick={() => navigateToSpread(returnSpreadRef.current, "next")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    navigateToSpread(1, "next");
+                    navigateToSpread(returnSpreadRef.current, "next");
                   }
                 }}
                 aria-labelledby={coverTitleId}
@@ -2239,7 +2288,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                 <button
                   type="button"
                   className="rvh-grimoire-open-btn"
-                  onClick={() => navigateToSpread(1, "next")}
+                  onClick={() => navigateToSpread(returnSpreadRef.current, "next")}
                 >
                   {isChronicle ? (
                     <IconFeather size={15} />
@@ -2276,7 +2325,10 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                 saving={savingConfig}
                 savedJustNow={savedJustNow}
                 onChange={(next) => void persistGrimoireConfig(next)}
-                onClose={() => setCustomizerOpen(false)}
+                onClose={() => {
+                  setCustomizerOpen(false);
+                  navigateToSpread(returnSpreadRef.current, "next");
+                }}
               />
             )}
           </div>

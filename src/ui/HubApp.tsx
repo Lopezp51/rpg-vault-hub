@@ -645,7 +645,8 @@ export const HubApp: React.FC<HubAppProps> = ({
                   <IconBookOpen size={14} />
                   <span>{t("nav.modeNotebooks")}</span>
                   <span className="rvh-nav-badge">
-                    {index.pcs.length + index.campaigns.length}
+                    {index.pcs.filter((p) => p.isMine).length +
+                      index.campaigns.length}
                   </span>
                 </button>
 
@@ -840,6 +841,18 @@ export const HubApp: React.FC<HubAppProps> = ({
                   campaignSlug: pc.campaignSlug || undefined,
                 })
               }
+              onCustomizeCampaign={(camp) =>
+                handleOpenCampaignInBook("notebooks", camp.slug, {
+                  pageAnchor: "grimoire:customizer",
+                })
+              }
+              onCustomizeCharacter={(pc) =>
+                void plugin.activateNotebooksView({
+                  pcPath: pc.path,
+                  campaignSlug: pc.campaignSlug || undefined,
+                  pageAnchor: "grimoire:customizer",
+                })
+              }
               onCreateCampaign={() =>
                 setCreateModalState({ open: true, defaultType: "campaign" })
               }
@@ -852,6 +865,11 @@ export const HubApp: React.FC<HubAppProps> = ({
               mode="chronicle"
               onSelectCampaign={(camp) =>
                 handleOpenCampaignInBook("chronicle", camp.slug)
+              }
+              onCustomizeCampaign={(camp) =>
+                handleOpenCampaignInBook("chronicle", camp.slug, {
+                  pageAnchor: "grimoire:customizer",
+                })
               }
               onCreateCampaign={() =>
                 setCreateModalState({ open: true, defaultType: "campaign" })

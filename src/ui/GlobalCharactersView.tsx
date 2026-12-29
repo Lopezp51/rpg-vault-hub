@@ -149,19 +149,21 @@ export const GlobalCharactersView: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="rvh-pc-card-actions">
-                    <button
-                      type="button"
-                      className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-pc-journal-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void plugin.activateNotebooksView({ pcPath: pc.path });
-                      }}
-                    >
-                      <IconBookOpen size={13} />
-                      <span>{t("characters.openJournal3d")}</span>
-                    </button>
-                  </div>
+                  {pc.isMine && (
+                    <div className="rvh-pc-card-actions">
+                      <button
+                        type="button"
+                        className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-pc-journal-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void plugin.activateNotebooksView({ pcPath: pc.path });
+                        }}
+                      >
+                        <IconBookOpen size={13} />
+                        <span>{t("characters.openJournal3d")}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             );
