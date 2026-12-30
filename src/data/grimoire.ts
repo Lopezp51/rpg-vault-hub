@@ -42,16 +42,61 @@ export const COVER_COLOR_PRESETS: readonly CoverColorPreset[] = [
   { id: "ivory", hex: "#735634" },
 ] as const;
 
-export const GRIMOIRE_EMBLEMS: readonly GrimoireEmblem[] = [
-  "sun",
-  "moon",
-  "sword",
-  "shield",
-  "book",
-  "crown",
-  "skull",
-  "compass",
+export type GrimoireEmblemCategoryId =
+  | "classes"
+  | "magic"
+  | "relics"
+  | "tabletop";
+
+export interface GrimoireEmblemGroup {
+  readonly id: GrimoireEmblemCategoryId;
+  readonly emblems: readonly GrimoireEmblem[];
+}
+
+export const GRIMOIRE_EMBLEM_GROUPS: readonly GrimoireEmblemGroup[] = [
+  {
+    id: "classes",
+    emblems: [
+      "axe",
+      "paw",
+      "dagger",
+      "key",
+      "sword",
+      "crossed-swords",
+      "shield",
+      "helm",
+      "chalice",
+      "wings",
+    ],
+  },
+  {
+    id: "magic",
+    emblems: [
+      "flame",
+      "lightning",
+      "snowflake",
+      "rune",
+      "star",
+      "eye",
+      "crystal",
+      "potion",
+      "hand",
+    ],
+  },
+  {
+    id: "relics",
+    emblems: ["kanohi-hau", "owl", "dragon", "skull", "feather"],
+  },
+  {
+    id: "tabletop",
+    emblems: ["d20", "sun", "moon", "crown", "compass", "book"],
+  },
 ] as const;
+
+export const GRIMOIRE_EMBLEMS: readonly GrimoireEmblem[] =
+  GRIMOIRE_EMBLEM_GROUPS.flatMap((g) => g.emblems);
+
+const GRIMOIRE_EMBLEM_SET = new Set<string>(GRIMOIRE_EMBLEMS);
 
 export const GRIMOIRE_CORNER_STYLES: readonly GrimoireCornerStyle[] = [
   "gold",
@@ -102,16 +147,7 @@ function isClaspStyle(value: unknown): value is GrimoireClaspStyle {
 }
 
 function isEmblem(value: unknown): value is GrimoireEmblem {
-  return (
-    value === "sun" ||
-    value === "moon" ||
-    value === "sword" ||
-    value === "shield" ||
-    value === "book" ||
-    value === "crown" ||
-    value === "skull" ||
-    value === "compass"
-  );
+  return typeof value === "string" && GRIMOIRE_EMBLEM_SET.has(value);
 }
 
 function isPaperStyle(value: unknown): value is GrimoirePaperStyle {

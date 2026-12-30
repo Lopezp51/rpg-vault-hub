@@ -43,11 +43,33 @@ export type GrimoireEmblem =
   | "sun"
   | "moon"
   | "sword"
+  | "crossed-swords"
+  | "axe"
+  | "dagger"
   | "shield"
-  | "book"
-  | "crown"
+  | "helm"
+  | "chalice"
+  | "wings"
+  | "paw"
+  | "key"
+  | "hand"
+  | "flame"
+  | "lightning"
+  | "snowflake"
+  | "rune"
+  | "star"
+  | "eye"
+  | "crystal"
+  | "potion"
+  | "kanohi-hau"
+  | "owl"
+  | "dragon"
   | "skull"
-  | "compass";
+  | "feather"
+  | "d20"
+  | "crown"
+  | "compass"
+  | "book";
 
 export interface GrimoireConfig {
   coverColor: string;
@@ -261,6 +283,8 @@ export interface HubSettings {
   notebookLmFormat: NotebookLmFormat;
   settingsLayout: "tabs" | "list";
   lastActiveCampaignSlug?: string;
+  pinnedNotebookTarget?: string;
+  pinnedChronicleSlug?: string;
 }
 
 export interface DemoSpec {

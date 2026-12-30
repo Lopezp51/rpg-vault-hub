@@ -117,11 +117,17 @@ test("normalizeGrimoireConfig validates fields and falls back to defaults", () =
     paperStyle: "nocturne",
   });
 
+  const rpgEmblems = normalizeGrimoireConfig({
+    emblem: "kanohi-hau",
+  });
+  assert.equal(rpgEmblems.emblem, "kanohi-hau");
+  assert.equal(normalizeGrimoireConfig({ emblem: "dragon" }).emblem, "dragon");
+
   const invalid = normalizeGrimoireConfig({
     coverColor: "not-a-hex",
     cornerStyle: "diamond",
     claspStyle: "zipper",
-    emblem: "dragon",
+    emblem: "not-a-real-emblem",
     paperStyle: "neon",
   });
   assert.deepEqual(invalid, DEFAULT_GRIMOIRE_CONFIG);

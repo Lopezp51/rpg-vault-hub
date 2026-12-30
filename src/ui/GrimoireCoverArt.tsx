@@ -4,13 +4,31 @@ import {
   IconBookOpen,
   IconCompass,
   IconCrown,
+  IconEye,
   IconFeather,
+  IconFlame,
+  IconGem,
   IconMoon,
   IconShield,
   IconSkull,
+  IconSparkles,
   IconSun,
   IconSword,
+  IconZap,
 } from "./icons";
+
+const svgBase = (size: number, className?: string) => ({
+  width: size,
+  height: size,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.75,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  className,
+  "aria-hidden": true,
+});
 
 export const GrimoireEmblemIcon: React.FC<{
   emblem: GrimoireEmblem;
@@ -24,8 +42,172 @@ export const GrimoireEmblemIcon: React.FC<{
       return <IconMoon size={size} className={className} />;
     case "sword":
       return <IconSword size={size} className={className} />;
+    case "crossed-swords":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+          <path d="m13 19 6-6" />
+          <path d="m16 16 4 4" />
+          <path d="M9.5 17.5 21 6V3h-3L6.5 14.5" />
+          <path d="m11 19-6-6" />
+          <path d="m8 16-4 4" />
+        </svg>
+      );
+    case "axe":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M12 3v18" />
+          <path d="M12 5c3.5 0 6.5-1.5 8-3 1 3 1 7 0 10-1.5-1.5-4.5-3-8-3" />
+          <path d="M12 5C8.5 5 5.5 3.5 4 2c-1 3-1 7 0 10 1.5-1.5 4.5-3 8-3" />
+          <path d="M10 21h4" />
+        </svg>
+      );
+    case "dagger":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M19 3 9.5 12.5" />
+          <path d="M19 3c-2.5 0-6.5 1.5-10.5 5.5L7 10l7 7 1.5-1.5C19.5 11.5 21 7.5 21 5l-2-2z" />
+          <path d="m6 11 7 7" />
+          <path d="m8 16-4 4" />
+          <circle cx="3.5" cy="20.5" r="1" fill="currentColor" />
+        </svg>
+      );
     case "shield":
       return <IconShield size={size} className={className} />;
+    case "helm":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M12 3c-4.5 0-7.5 3-7.5 7.5V16l3.5 4.5h8L19.5 16v-5.5C19.5 6 16.5 3 12 3z" />
+          <path d="M12 3v13" />
+          <path d="M5.5 11.5h13" />
+          <path d="M8.5 14.5h7" />
+        </svg>
+      );
+    case "chalice":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M6 4h12v4a6 6 0 0 1-12 0V4z" />
+          <path d="M12 14v6" />
+          <path d="M8 20h8" />
+          <path d="M9.5 8.5 12 6l2.5 2.5" />
+        </svg>
+      );
+    case "wings":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M12 18c-1.5-3-4-5-8.5-6C5 9 7.5 6.5 11 6c-1 2.5-1 5 1 7" />
+          <path d="M12 18c1.5-3 4-5 8.5-6C19 9 16.5 6.5 13 6c1 2.5 1 5-1 7" />
+          <path d="M6 15.5c2 0 3.5.8 5 2.5" />
+          <path d="M18 15.5c-2 0-3.5.8-5 2.5" />
+        </svg>
+      );
+    case "paw":
+      return (
+        <svg {...svgBase(size, className)}>
+          <circle cx="6" cy="9.5" r="1.6" />
+          <circle cx="10" cy="6.2" r="1.7" />
+          <circle cx="14" cy="6.2" r="1.7" />
+          <circle cx="18" cy="9.5" r="1.6" />
+          <path d="M12 11c-3.2 0-5.8 2.4-5.5 5.2.2 1.8 1.6 2.8 3.3 2.6 1-.1 1.6-.4 2.2-.4s1.2.3 2.2.4c1.7.2 3.1-.8 3.3-2.6.3-2.8-2.3-5.2-5.5-5.2z" />
+        </svg>
+      );
+    case "key":
+      return (
+        <svg {...svgBase(size, className)}>
+          <circle cx="7.5" cy="12" r="4" />
+          <path d="M11.5 12H21" />
+          <path d="M17.5 12v3.5" />
+          <path d="M20.5 12v2.5" />
+        </svg>
+      );
+    case "hand":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M18 11V6a1.5 1.5 0 0 0-3 0v4" />
+          <path d="M15 10V4.5a1.5 1.5 0 0 0-3 0V10" />
+          <path d="M12 10V5.5a1.5 1.5 0 0 0-3 0V12" />
+          <path d="M9 12.5 7.4 10.7a1.5 1.5 0 0 0-2.2 2l3.8 5.2A5 5 0 0 0 13 20h1a5 5 0 0 0 5-5v-4a1.5 1.5 0 0 0-3 0" />
+          <path d="M4.5 5.5 5.5 4M19.5 4.5l1-1.5" />
+        </svg>
+      );
+    case "flame":
+      return <IconFlame size={size} className={className} />;
+    case "lightning":
+      return <IconZap size={size} className={className} />;
+    case "snowflake":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1" />
+          <path d="m9.5 4.5 2.5 2.5 2.5-2.5M9.5 19.5 12 17l2.5 2.5" />
+          <path d="m4.5 9.5 2.5 2.5-2.5 2.5M19.5 9.5 17 12l2.5 2.5" />
+        </svg>
+      );
+    case "rune":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M12 2.5v19" />
+          <path d="m12 4.5 5.5 4.5-5.5 4.5-5.5-4.5L12 4.5z" />
+          <path d="m12 13.5 5 4.5M12 13.5 7 18" />
+          <path d="M7.5 6 5 4M16.5 6 19 4" />
+        </svg>
+      );
+    case "star":
+      return <IconSparkles size={size} className={className} />;
+    case "eye":
+      return <IconEye size={size} className={className} />;
+    case "crystal":
+      return <IconGem size={size} className={className} />;
+    case "potion":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M9.5 3h5" />
+          <path d="M10.5 3v4.2L5.8 14.8A4.2 4.2 0 0 0 9.3 21h5.4a4.2 4.2 0 0 0 3.5-6.2L13.5 7.2V3" />
+          <path d="M7.2 15.5h9.6" />
+          <circle cx="10.5" cy="18" r="0.8" fill="currentColor" />
+          <circle cx="14" cy="17.3" r="0.6" fill="currentColor" />
+        </svg>
+      );
+    case "kanohi-hau":
+      return (
+        <svg {...svgBase(size, className)}>
+          {/* Iconic Bionicle Kanohi Hau silhouette: domed crown, angled visors, side vents, circular mouth grille */}
+          <path d="M12 2.5c-4.8 0-8 2.8-8.2 7.8l.9 6.6c.4 2.6 2.9 4.6 7.3 4.6s6.9-2 7.3-4.6l.9-6.6C20 5.3 16.8 2.5 12 2.5z" />
+          <path d="M12 2.5v4.8" />
+          <path d="M6.8 9.2 10.6 10.6 10.1 12.2 6.8 11.4z" />
+          <path d="M17.2 9.2 13.4 10.6 13.9 12.2 17.2 11.4z" />
+          <circle cx="12" cy="16.4" r="2.2" />
+          <path d="M5.2 13.8h2.2M5.5 16h2.1M16.6 13.8h2.2M16.4 16h2.1" />
+        </svg>
+      );
+    case "owl":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M6 4.5 8.5 7a7 7 0 0 1 7 0L18 4.5v5.8a6 6 0 0 1-12 0V4.5z" />
+          <circle cx="9.5" cy="10.2" r="1.7" />
+          <circle cx="14.5" cy="10.2" r="1.7" />
+          <path d="m11 12.8 1 1.4 1-1.4" />
+          <path d="M7.5 16.2c1.2 2.4 2.7 3.8 4.5 4.3 1.8-.5 3.3-1.9 4.5-4.3" />
+        </svg>
+      );
+    case "dragon":
+      return (
+        <svg {...svgBase(size, className)}>
+          <path d="M5 17c1.2-4.8 4.2-7.5 8-8.5l2.5-3 2 2 2.5-.5-1.5 3.2c1.2 1.2 1.5 2.8.8 4.3-1 2.2-3.4 2.5-5.3 1.8" />
+          <path d="M5 17c2.5 2 6.5 2.8 10 1.2" />
+          <path d="M9.5 6.5 7 3.5l4.2 1.3" />
+          <circle cx="16.2" cy="10.2" r="0.8" fill="currentColor" />
+        </svg>
+      );
+    case "d20":
+      return (
+        <svg {...svgBase(size, className)}>
+          <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2" />
+          <polygon points="12 6.2 17.4 15.2 6.6 15.2 12 6.2" />
+          <path d="M12 2v4.2M3.5 7l8.5-.8M20.5 7l-8.5-.8M3.5 17l3.1-1.8M20.5 17l-3.1-1.8M12 22l-5.4-6.8M12 22l5.4-6.8" />
+        </svg>
+      );
+    case "feather":
+      return <IconFeather size={size} className={className} />;
     case "book":
       return <IconBookOpen size={size} className={className} />;
     case "crown":
@@ -79,12 +261,13 @@ export interface GrimoireCoverArtProps {
 
 /**
  * Single unified 3D cover artwork component shared across:
- * 1. BookShelfView (character journals & campaign notebooks/chronicles)
+ * 1. BookShelfView (character journals & campaign chronicles)
  * 2. GrimoireBookView Screen 0 closed 3D book cover
  * 3. GrimoireBookView 3D animated hardcover front face (.rvh-cover-swing-face--front)
  *
- * Guarantees 100% visual continuity during open/close animations and supports
- * full-bleed custom cover artwork (e.g., Nano Banana) with independent toggles.
+ * Custom cover artwork always renders 100% pure & unobstructed (no title text,
+ * artificial spine shadow, or plugin corner/clasp overlays). Standard leather
+ * covers render with full customizable leather color, fittings, clasp, and RPG emblem.
  */
 export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
   variant,
@@ -99,11 +282,11 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
   showPageEdges = variant !== "swing",
 }) => {
   const hasCustomImage = Boolean(coverImageUrl);
-  const showText = !hasCustomImage || config.coverImageShowText !== false;
-  const showImageSpine = hasCustomImage && config.coverImageShowSpine !== false;
-  const showFittings = !hasCustomImage || config.coverImageShowFittings === true;
+  const showText = !hasCustomImage;
+  const showFittings = !hasCustomImage;
 
-  const emblemSize = variant === "shelf" ? (isChronicle ? 26 : 28) : isChronicle ? 34 : 36;
+  const emblemSize =
+    variant === "shelf" ? (isChronicle ? 26 : 28) : isChronicle ? 34 : 36;
 
   const classes = [
     "rvh-cover-art",
@@ -126,7 +309,7 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
       data-corners={config.cornerStyle}
       style={style}
     >
-      {/* Clipped Surface Layer (Leather gradient OR Full-bleed Custom Cover Image) */}
+      {/* Clipped Surface Layer (Leather gradient OR Pure Full-Bleed Custom Cover Image) */}
       <div className="rvh-cover-art-surface">
         {hasCustomImage && coverImageUrl && (
           <img
@@ -137,20 +320,12 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
           />
         )}
 
-        {showImageSpine && (
-          <div className="rvh-cover-art-img-spine-crease" aria-hidden="true" />
-        )}
-
-        {hasCustomImage && showText && (
-          <div className="rvh-cover-art-img-scrim" aria-hidden="true" />
-        )}
-
         {variant === "swing" && (
           <div className="rvh-cover-swing-sheen" aria-hidden="true" />
         )}
       </div>
 
-      {/* Raised Leather Spine with 4 Ribs (Default Leather Mode — Identical Across All 3 Variants) */}
+      {/* Raised Leather Spine with 4 Ribs (Default Leather Mode Only) */}
       {!hasCustomImage && (
         <div className="rvh-cover-art-spine" aria-hidden="true">
           <span className="rvh-cover-art-spine-rib" />
@@ -160,8 +335,8 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
         </div>
       )}
 
-      {/* Stacked Gilded Page Edges on Right (Shelf & Closed Cover) */}
-      {showPageEdges && (
+      {/* Stacked Gilded Page Edges on Right (Standard Leather Only — Never on Custom Artwork) */}
+      {!hasCustomImage && showPageEdges && (
         <div className="rvh-cover-art-page-edges" aria-hidden="true" />
       )}
 
@@ -192,37 +367,23 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
         </>
       )}
 
-      {/* Typography & Emblem Overlay */}
+      {/* Typography & Emblem (Standard Leather Mode Only) */}
       {showText ? (
-        <div
-          className={
-            hasCustomImage
-              ? "rvh-cover-art-front rvh-cover-art-front--overlay"
-              : "rvh-cover-art-front"
-          }
-        >
-          <div
-            className={
-              hasCustomImage
-                ? "rvh-cover-art-inner-frame rvh-cover-art-inner-frame--overlay"
-                : "rvh-cover-art-inner-frame"
-            }
-          >
+        <div className="rvh-cover-art-front">
+          <div className="rvh-cover-art-inner-frame">
             <div className="rvh-cover-art-eyebrow">{eyebrow}</div>
 
             <div className="rvh-cover-art-center">
-              {!hasCustomImage && (
-                <div className="rvh-cover-art-medallion">
-                  {isChronicle ? (
-                    <IconFeather size={emblemSize} />
-                  ) : (
-                    <GrimoireEmblemIcon
-                      emblem={config.emblem}
-                      size={emblemSize}
-                    />
-                  )}
-                </div>
-              )}
+              <div className="rvh-cover-art-medallion">
+                {isChronicle ? (
+                  <IconFeather size={emblemSize} />
+                ) : (
+                  <GrimoireEmblemIcon
+                    emblem={config.emblem}
+                    size={emblemSize}
+                  />
+                )}
+              </div>
 
               <div className="rvh-cover-art-title-block">
                 {variant === "swing" ? (
@@ -239,13 +400,10 @@ export const GrimoireCoverArt: React.FC<GrimoireCoverArtProps> = ({
               </div>
             </div>
 
-            {footer && (
-              <div className="rvh-cover-art-footer">{footer}</div>
-            )}
+            {footer && <div className="rvh-cover-art-footer">{footer}</div>}
           </div>
         </div>
       ) : (
-        /* Accessible visually-hidden heading so aria-labelledby never breaks or shows dark tooltips */
         variant !== "swing" &&
         titleId && (
           <h2 id={titleId} className="rvh-sr-only">

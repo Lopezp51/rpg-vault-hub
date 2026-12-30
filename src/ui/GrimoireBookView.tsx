@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TFile } from "obsidian";
 import { collectUniqueBacklinkConnections } from "../data/backlinks";
+import { rgbToHex } from "../data/colorExtract";
 import {
   buildCharacterGrimoireBook,
   buildGrimoireBook,
   buildGrimoireSpreads,
-  GRIMOIRE_PAPER_STYLES,
   resolveAnchoredSpreadIndex,
   resolveCampaignGrimoireConfig,
   resolveCharacterGrimoireConfig,
@@ -15,7 +15,6 @@ import {
   type GrimoireSpreadsResult,
   type GrimoireTabDescriptor,
 } from "../data/grimoire";
-import type { HubTopMode } from "../data/navigationHistory";
 import {
   normalizeEntityName,
   slugify,
@@ -29,7 +28,6 @@ import type {
   CampaignRecord,
   GrimoireBookMode,
   GrimoireConfig,
-  GrimoirePaperStyle,
   PcRecord,
   SessionLayerMode,
 } from "../data/types";
@@ -38,13 +36,10 @@ import { BookCoverCustomizer } from "./BookCoverCustomizer";
 import { GrimoireCoverArt, GrimoireEmblemIcon } from "./GrimoireCoverArt";
 import { useHub } from "./HubContext";
 import {
-  IconArrowLeft,
-  IconArrowRight,
   IconBookClosed,
   IconBookOpen,
   IconChevronLeft,
   IconChevronRight,
-  IconCompass,
   IconExternalLink,
   IconEye,
   IconEyeOff,
@@ -55,6 +50,8 @@ import {
   IconLock,
   IconMapPin,
   IconPalette,
+  IconPin,
+  IconPipette,
   IconUnlock,
   NpcStatusIcon,
 } from "./icons";
@@ -69,12 +66,9 @@ export interface GrimoireBookViewProps {
   routePageAnchor?: string;
   routeSessionPath?: string;
   routeSyncNonce?: number;
-  canGoBack: boolean;
-  canGoForward: boolean;
-  onGoBack: () => void;
-  onGoForward: () => void;
+  isPinnedDefault?: boolean;
+  onTogglePinDefault?: () => void;
   onBackToShelf: () => void;
-  onSwitchTopMode: (mode: HubTopMode) => void;
   onAnchorChange?: (pageAnchor: string, sessionPath?: string) => void;
   onOpenInChronicle?: (sessionPath: string) => void;
   onOpenEntityInNotebook?: (targetName: string) => void;
@@ -108,12 +102,9 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   routePageAnchor,
   routeSessionPath,
   routeSyncNonce = 0,
-  canGoBack,
-  canGoForward,
-  onGoBack,
-  onGoForward,
+  isPinnedDefault = false,
+  onTogglePinDefault,
   onBackToShelf,
-  onSwitchTopMode,
   onAnchorChange,
   onOpenInChronicle,
   onOpenEntityInNotebook,
@@ -152,6 +143,17 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   const [customizerOpen, setCustomizerOpen] = useState(
     () => routePageAnchor === "grimoire:customizer"
   );
+  const [draftConfig, setDraftConfig] = useState<GrimoireConfig | null>(null);
+  const [studioPreviewMode, setStudioPreviewMode] = useState<"closed" | "open">(
+    "closed"
+  );
+  const [eyedropperActive, setEyedropperActive] = useState(false);
+  const [loupeState, setLoupeState] = useState<{
+    x: number;
+    y: number;
+    hex: string;
+  } | null>(null);
+  const eyedropperCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [savedJustNow, setSavedJustNow] = useState(false);
   const [briefMode, setBriefMode] = useState<SessionBriefMode>("brief");
@@ -232,6 +234,9 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     cancelCoverAnimation();
     cancelFlipAnimation();
     setLocalConfig(resolveCurrentConfig());
+    setDraftConfig(null);
+    setEyedropperActive(false);
+    setLoupeState(null);
     setCustomizerOpen(routePageAnchor === "grimoire:customizer");
     setRevealedSpoilers({});
     setRevealedGmBlocks({});
@@ -1838,13 +1843,58 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     }
   };
 
+  const activeStudioConfig: GrimoireConfig =
+    customizerOpen && draftConfig ? draftConfig : localConfig;
+
+  const studioHasChanges = useMemo(() => {
+    if (!customizerOpen || !draftConfig) return false;
+    return (
+      draftConfig.coverColor.toLowerCase() !==
+        localConfig.coverColor.toLowerCase() ||
+      draftConfig.cornerStyle !== localConfig.cornerStyle ||
+      draftConfig.claspStyle !== localConfig.claspStyle ||
+      draftConfig.emblem !== localConfig.emblem ||
+      draftConfig.paperStyle !== localConfig.paperStyle ||
+      (draftConfig.coverImage ?? "") !== (localConfig.coverImage ?? "")
+    );
+  }, [customizerOpen, draftConfig, localConfig]);
+
+  const openStudio = useCallback(() => {
+    setDraftConfig({ ...localConfig });
+    setStudioPreviewMode("closed");
+    setEyedropperActive(false);
+    setLoupeState(null);
+    setCustomizerOpen(true);
+  }, [localConfig]);
+
+  const discardStudioAndClose = useCallback(
+    (returnToBook: boolean) => {
+      setDraftConfig(null);
+      setEyedropperActive(false);
+      setLoupeState(null);
+      setCustomizerOpen(false);
+      if (returnToBook) {
+        navigateToSpread(returnSpreadRef.current, "next");
+      }
+    },
+    [navigateToSpread]
+  );
+
+  const handleSaveStudio = useCallback(async () => {
+    if (!draftConfig) return;
+    await persistGrimoireConfig(draftConfig);
+    setDraftConfig(null);
+    setEyedropperActive(false);
+    setLoupeState(null);
+  }, [draftConfig, persistGrimoireConfig]);
+
   const grimoireStyle = useMemo(
     () =>
       ({
-        "--rvh-grimoire-cover": localConfig.coverColor,
+        "--rvh-grimoire-cover": activeStudioConfig.coverColor,
         "--rvh-g-font-scale": String(fontScale),
       }) as React.CSSProperties,
-    [localConfig.coverColor, fontScale]
+    [activeStudioConfig.coverColor, fontScale]
   );
 
   const adjustFontScale = useCallback(
@@ -1895,9 +1945,52 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       : t("shelf.chronicle.noChaptersBadge");
 
   const resolvedCoverImageUrl = useMemo(
-    () => resolveImageSrc(localConfig.coverImage, ownerPath),
-    [resolveImageSrc, localConfig.coverImage, ownerPath]
+    () => resolveImageSrc(activeStudioConfig.coverImage, ownerPath),
+    [resolveImageSrc, activeStudioConfig.coverImage, ownerPath]
   );
+
+  // Prepare offscreen canvas when eyedropper is active so we can sample exact cover pixels
+  useEffect(() => {
+    if (!eyedropperActive || !resolvedCoverImageUrl) {
+      eyedropperCanvasRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const w = 320;
+        const h = Math.max(
+          1,
+          Math.round((img.naturalHeight / Math.max(1, img.naturalWidth)) * w)
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        eyedropperCanvasRef.current = canvas;
+      } catch {
+        eyedropperCanvasRef.current = null;
+      }
+    };
+    img.src = resolvedCoverImageUrl;
+
+    const onKeyDown = (evt: KeyboardEvent): void => {
+      if (evt.key === "Escape") {
+        setEyedropperActive(false);
+        setLoupeState(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [eyedropperActive, resolvedCoverImageUrl]);
 
   const coverTitleId = `rvh-cover-title-${ownerSlug}`;
 
@@ -1972,40 +2065,17 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
           ? "rvh-grimoire-root--chronicle"
           : "rvh-grimoire-root--notebook",
         singlePageMode ? "rvh-grimoire-root--single" : "",
+        autoSinglePage ? "rvh-grimoire-root--compact-bar" : "",
       ]
         .filter(Boolean)
         .join(" ")}
-      data-paper={localConfig.paperStyle}
-      data-corners={localConfig.cornerStyle}
+      data-paper={activeStudioConfig.paperStyle}
+      data-corners={activeStudioConfig.cornerStyle}
       style={grimoireStyle}
     >
       {/* Single Slim Immersive Utility Bar (~42px) */}
       <div className="rvh-grimoire-topbar rvh-grimoire-topbar--slim">
         <div className="rvh-grimoire-topbar-left">
-          {/* History Back / Forward */}
-          <div className="rvh-history-controls">
-            <button
-              type="button"
-              className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
-              onClick={onGoBack}
-              disabled={!canGoBack}
-              title={t("nav.backHistory")}
-              aria-label={t("nav.backHistory")}
-            >
-              <IconArrowLeft size={14} />
-            </button>
-            <button
-              type="button"
-              className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
-              onClick={onGoForward}
-              disabled={!canGoForward}
-              title={t("nav.forwardHistory")}
-              aria-label={t("nav.forwardHistory")}
-            >
-              <IconArrowRight size={14} />
-            </button>
-          </div>
-
           <button
             type="button"
             className="rvh-btn rvh-btn--ghost rvh-btn--sm rvh-slim-shelf-btn"
@@ -2013,6 +2083,10 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
               if (!isCoverView && spreadIndex > 0) {
                 navigateToSpread(0, "prev");
               } else {
+                setDraftConfig(null);
+                setEyedropperActive(false);
+                setLoupeState(null);
+                setCustomizerOpen(false);
                 onBackToShelf();
               }
             }}
@@ -2021,47 +2095,28 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             <span>{t("nav.backToShelf")}</span>
           </button>
 
-          {/* Compact 3-Mode Switcher Pills */}
-          <div className="rvh-segmented rvh-slim-mode-switch" role="tablist">
+          {onTogglePinDefault && (
             <button
               type="button"
-              role="tab"
-              aria-selected={false}
-              className="rvh-seg-btn"
-              onClick={() => onSwitchTopMode("hub")}
-            >
-              <IconCompass size={12} />
-              <span>{t("nav.modeHub")}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isChronicle}
               className={
-                !isChronicle
-                  ? "rvh-seg-btn rvh-seg-btn--active"
-                  : "rvh-seg-btn"
+                isPinnedDefault
+                  ? "rvh-btn rvh-btn--ghost rvh-btn--sm rvh-grimoire-pin-btn rvh-grimoire-pin-btn--active"
+                  : "rvh-btn rvh-btn--ghost rvh-btn--sm rvh-grimoire-pin-btn"
               }
-              onClick={() => onSwitchTopMode("notebooks")}
-            >
-              <IconBookOpen size={12} />
-              <span>{t("nav.modeNotebooks")}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isChronicle}
-              className={
-                isChronicle
-                  ? "rvh-seg-btn rvh-seg-btn--active"
-                  : "rvh-seg-btn"
+              onClick={onTogglePinDefault}
+              title={
+                isPinnedDefault ? t("pin.bookPinned") : t("pin.bookDefault")
               }
-              onClick={() => onSwitchTopMode("chronicle")}
+              aria-pressed={isPinnedDefault}
             >
-              <IconFeather size={12} />
-              <span>{t("nav.modeChronicle")}</span>
+              <IconPin size={13} />
+              {!autoSinglePage && (
+                <span>
+                  {isPinnedDefault ? t("pin.shortPinned") : t("pin.shortPin")}
+                </span>
+              )}
             </button>
-          </div>
+          )}
 
           {activeBriefModes && !isCoverView && (
             <div
@@ -2133,30 +2188,6 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             </div>
           )}
 
-          {/* Quick Paper Selector */}
-          <div
-            className="rvh-segmented rvh-grimoire-paper-switch"
-            role="group"
-          >
-            {GRIMOIRE_PAPER_STYLES.map((paper: GrimoirePaperStyle) => (
-              <button
-                key={paper}
-                type="button"
-                className={
-                  localConfig.paperStyle === paper
-                    ? "rvh-seg-btn rvh-seg-btn--active"
-                    : "rvh-seg-btn"
-                }
-                onClick={() =>
-                  void persistGrimoireConfig({ ...localConfig, paperStyle: paper })
-                }
-                title={t(`grimoire.paper.${paper}Desc`)}
-              >
-                {t(`grimoire.paper.${paper}`)}
-              </button>
-            ))}
-          </div>
-
           {/* 1 Page / 2 Pages Toggle (Desktop) */}
           {!autoSinglePage && !isCoverView && (
             <button
@@ -2191,26 +2222,30 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                   cancelFlipAnimation();
                   activePageIdRef.current = "grimoire:cover";
                   setSpreadIndex(0);
-                  setCustomizerOpen(true);
+                  openStudio();
                 } else {
-                  setCustomizerOpen(false);
-                  navigateToSpread(returnSpreadRef.current, "next");
+                  discardStudioAndClose(true);
                 }
               }}
               title={
                 customizerOpen && isCoverView
                   ? t("grimoire.closeStudio")
-                  : t("grimoire.customizeCover")
+                  : t("grimoire.customizer.title")
+              }
+              aria-label={
+                customizerOpen && isCoverView
+                  ? t("grimoire.closeStudio")
+                  : t("grimoire.customizer.title")
               }
             >
               <IconPalette size={13} />
-              <span>
-                {customizerOpen && isCoverView
-                  ? t("grimoire.closeStudio")
-                  : singlePageMode
-                  ? t("grimoire.customizeCoverShort")
-                  : t("grimoire.customizeCover")}
-              </span>
+              {!autoSinglePage && (
+                <span>
+                  {customizerOpen && isCoverView
+                    ? t("grimoire.closeStudio")
+                    : t("action.edit")}
+                </span>
+              )}
             </button>
           )}
 
@@ -2222,7 +2257,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             aria-label={t("action.openNote")}
           >
             <IconExternalLink size={13} />
-            {!singlePageMode && <span>{t("action.openNote")}</span>}
+            {!autoSinglePage && <span>{t("action.openNote")}</span>}
           </button>
         </div>
       </div>
@@ -2247,48 +2282,236 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             }
           >
             <div className="rvh-grimoire-cover-column">
-              <article
-                className={[
-                  "rvh-grimoire-cover-3d",
-                  isChronicle ? "rvh-grimoire-cover-3d--chronicle" : "",
-                  resolvedCoverImageUrl
-                    ? "rvh-grimoire-cover-3d--custom-image"
-                    : "",
-                  `rvh-cover-corners--${localConfig.cornerStyle}`,
-                  `rvh-cover-clasp--${localConfig.claspStyle}`,
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                role="button"
-                tabIndex={0}
-                onClick={() => navigateToSpread(returnSpreadRef.current, "next")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    navigateToSpread(returnSpreadRef.current, "next");
+              {customizerOpen && studioPreviewMode === "open" ? (
+                /* Live Miniature Open-Book Preview (Hardcover Binding + Paper Style) */
+                <div
+                  className="rvh-studio-open-preview"
+                  data-paper={activeStudioConfig.paperStyle}
+                  style={
+                    {
+                      "--rvh-grimoire-cover": activeStudioConfig.coverColor,
+                    } as React.CSSProperties
                   }
-                }}
-                aria-labelledby={coverTitleId}
-              >
-                <GrimoireCoverArt
-                  variant="closed"
-                  config={localConfig}
-                  coverImageUrl={resolvedCoverImageUrl}
-                  isChronicle={isChronicle}
-                  eyebrow={coverEyebrow}
-                  title={ownerTitle}
-                  titleId={coverTitleId}
-                  subtitle={coverSubtitle}
-                  footer={coverFooter}
-                />
-              </article>
+                >
+                  <div className="rvh-studio-open-board">
+                    <div className="rvh-studio-open-spread">
+                      <div className="rvh-studio-open-page rvh-studio-open-page--left">
+                        <div className="rvh-studio-open-running">
+                          <span>{ownerTitle.toUpperCase()}</span>
+                          <span>{t("grimoire.tab.toc").toUpperCase()}</span>
+                        </div>
+                        <div className="rvh-studio-open-eyebrow">
+                          {coverEyebrow}
+                        </div>
+                        <div className="rvh-studio-open-heading">
+                          {t("grimoire.toc.title")}
+                        </div>
+                        <div className="rvh-studio-open-rule" />
+                        <div className="rvh-studio-open-lines">
+                          <span className="rvh-studio-open-line" />
+                          <span className="rvh-studio-open-line rvh-studio-open-line--short" />
+                          <span className="rvh-studio-open-line" />
+                          <span className="rvh-studio-open-line rvh-studio-open-line--mid" />
+                        </div>
+                        <span className="rvh-studio-open-folio">i</span>
+                      </div>
+                      <div className="rvh-studio-open-gutter" aria-hidden="true" />
+                      <div className="rvh-studio-open-page rvh-studio-open-page--right">
+                        <div className="rvh-studio-open-running">
+                          <span>{ownerTitle.toUpperCase()}</span>
+                          <span>
+                            {t(
+                              `grimoire.paper.${activeStudioConfig.paperStyle}`
+                            ).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="rvh-studio-open-ornament">
+                          <GrimoireEmblemIcon
+                            emblem={activeStudioConfig.emblem}
+                            size={24}
+                          />
+                        </div>
+                        <div className="rvh-studio-open-caption">
+                          {t("grimoire.page.blankOrnament", {
+                            campaign: ownerTitle,
+                          })}
+                        </div>
+                        <span className="rvh-studio-open-folio">ii</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <article
+                  className={[
+                    "rvh-grimoire-cover-3d",
+                    isChronicle ? "rvh-grimoire-cover-3d--chronicle" : "",
+                    resolvedCoverImageUrl
+                      ? "rvh-grimoire-cover-3d--custom-image"
+                      : "",
+                    eyedropperActive ? "rvh-grimoire-cover-3d--eyedropper" : "",
+                    `rvh-cover-corners--${activeStudioConfig.cornerStyle}`,
+                    `rvh-cover-clasp--${activeStudioConfig.claspStyle}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  role="button"
+                  tabIndex={0}
+                  onMouseMove={(evt) => {
+                    if (!eyedropperActive || !eyedropperCanvasRef.current) return;
+                    const rect = evt.currentTarget.getBoundingClientRect();
+                    const relX = Math.max(
+                      0,
+                      Math.min(1, (evt.clientX - rect.left) / rect.width)
+                    );
+                    const relY = Math.max(
+                      0,
+                      Math.min(1, (evt.clientY - rect.top) / rect.height)
+                    );
+                    const canvas = eyedropperCanvasRef.current;
+                    const ctx = canvas.getContext("2d", {
+                      willReadFrequently: true,
+                    });
+                    if (!ctx) return;
+                    const px = Math.min(
+                      canvas.width - 1,
+                      Math.floor(relX * canvas.width)
+                    );
+                    const py = Math.min(
+                      canvas.height - 1,
+                      Math.floor(relY * canvas.height)
+                    );
+                    try {
+                      const pixel = ctx.getImageData(px, py, 1, 1).data;
+                      const hex = rgbToHex(pixel[0], pixel[1], pixel[2]);
+                      setLoupeState({
+                        x: evt.clientX - rect.left,
+                        y: evt.clientY - rect.top,
+                        hex,
+                      });
+                    } catch {
+                      // Ignore canvas read error
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    if (eyedropperActive) setLoupeState(null);
+                  }}
+                  onClick={(evt) => {
+                    if (eyedropperActive) {
+                      evt.stopPropagation();
+                      if (loupeState?.hex) {
+                        setDraftConfig({
+                          ...activeStudioConfig,
+                          coverColor: loupeState.hex,
+                        });
+                      }
+                      setEyedropperActive(false);
+                      setLoupeState(null);
+                      return;
+                    }
+                    discardStudioAndClose(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && eyedropperActive) {
+                      setEyedropperActive(false);
+                      setLoupeState(null);
+                      return;
+                    }
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      discardStudioAndClose(true);
+                    }
+                  }}
+                  aria-labelledby={coverTitleId}
+                >
+                  <GrimoireCoverArt
+                    variant="closed"
+                    config={activeStudioConfig}
+                    coverImageUrl={resolvedCoverImageUrl}
+                    isChronicle={isChronicle}
+                    eyebrow={coverEyebrow}
+                    title={ownerTitle}
+                    titleId={coverTitleId}
+                    subtitle={coverSubtitle}
+                    footer={coverFooter}
+                  />
+
+                  {eyedropperActive && loupeState && (
+                    <div
+                      className="rvh-eyedropper-loupe"
+                      style={{
+                        left: `${loupeState.x}px`,
+                        top: `${loupeState.y}px`,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="rvh-eyedropper-loupe-ring"
+                        style={{ backgroundColor: loupeState.hex }}
+                      >
+                        <IconPipette size={14} />
+                      </span>
+                      <span className="rvh-eyedropper-loupe-hex">
+                        {loupeState.hex.toUpperCase()}
+                      </span>
+                    </div>
+                  )}
+                </article>
+              )}
+
+              {eyedropperActive && (
+                <div className="rvh-eyedropper-hint">
+                  <IconPipette size={12} />
+                  <span>{t("grimoire.customizer.pickingFromCover")}</span>
+                </div>
+              )}
 
               {/* Cover Primary Action Row */}
               <div className="rvh-cover-actions">
+                {customizerOpen && (
+                  <div
+                    className="rvh-segmented rvh-studio-preview-toggle"
+                    role="tablist"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={studioPreviewMode === "closed"}
+                      className={
+                        studioPreviewMode === "closed"
+                          ? "rvh-seg-btn rvh-seg-btn--active"
+                          : "rvh-seg-btn"
+                      }
+                      onClick={() => setStudioPreviewMode("closed")}
+                    >
+                      <IconBookClosed size={13} />
+                      <span>{t("grimoire.customizer.previewClosed")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={studioPreviewMode === "open"}
+                      className={
+                        studioPreviewMode === "open"
+                          ? "rvh-seg-btn rvh-seg-btn--active"
+                          : "rvh-seg-btn"
+                      }
+                      onClick={() => {
+                        setEyedropperActive(false);
+                        setLoupeState(null);
+                        setStudioPreviewMode("open");
+                      }}
+                    >
+                      <IconBookOpen size={13} />
+                      <span>{t("grimoire.customizer.previewOpen")}</span>
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   className="rvh-grimoire-open-btn"
-                  onClick={() => navigateToSpread(returnSpreadRef.current, "next")}
+                  onClick={() => discardStudioAndClose(true)}
                 >
                   {isChronicle ? (
                     <IconFeather size={15} />
@@ -2307,7 +2530,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                   <button
                     type="button"
                     className="rvh-grimoire-customize-btn"
-                    onClick={() => setCustomizerOpen(true)}
+                    onClick={openStudio}
                   >
                     <IconPalette size={14} />
                     <span>{t("grimoire.customizeCover")}</span>
@@ -2318,17 +2541,22 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
 
             {customizerOpen && (
               <BookCoverCustomizer
-                config={localConfig}
+                config={activeStudioConfig}
                 ownerKind={ownerKind}
                 ownerSlug={ownerSlug}
                 sourcePath={ownerPath}
                 saving={savingConfig}
                 savedJustNow={savedJustNow}
-                onChange={(next) => void persistGrimoireConfig(next)}
-                onClose={() => {
-                  setCustomizerOpen(false);
-                  navigateToSpread(returnSpreadRef.current, "next");
+                hasChanges={studioHasChanges}
+                eyedropperActive={eyedropperActive}
+                onToggleEyedropper={() => {
+                  setStudioPreviewMode("closed");
+                  setLoupeState(null);
+                  setEyedropperActive((prev) => !prev);
                 }}
+                onChange={(next) => setDraftConfig(next)}
+                onSave={() => void handleSaveStudio()}
+                onClose={() => discardStudioAndClose(true)}
               />
             )}
           </div>

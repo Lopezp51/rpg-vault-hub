@@ -55,12 +55,25 @@ interface ExpandableSplit {
   expand?: () => void;
 }
 
+interface LeafWithHeaderRefresh extends WorkspaceLeaf {
+  updateHeader?: () => void;
+}
+
+const OWNED_VIEW_TYPES = new Set<string>([
+  HUB_VIEW_TYPE,
+  NOTEBOOKS_VIEW_TYPE,
+  CHRONICLE_VIEW_TYPE,
+  CHARACTER_PANE_VIEW_TYPE,
+  QUICK_ACTIONS_VIEW_TYPE,
+]);
+
 export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
   settings: HubSettings = { ...DEFAULT_SETTINGS };
   index: VaultIndex = createEmptyIndex();
 
   private listeners = new Set<() => void>();
   private refreshTimer: number | null = null;
+  private hydrateTimers: number[] = [];
 
   private getCurrentLang() {
     const locale = typeof getLanguage === "function" ? getLanguage() : "pt-BR";
@@ -92,11 +105,11 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       return new QuickActionsView(leaf, this);
     });
 
-    this.addRibbonIcon("compass", t(lang, "command.openHub"), () => {
+    this.addRibbonIcon("dices", t(lang, "command.openHub"), () => {
       void this.activateHubView();
     });
 
-    this.addRibbonIcon("book-open", t(lang, "command.openNotebooks"), () => {
+    this.addRibbonIcon("book-marked", t(lang, "command.openNotebooks"), () => {
       void this.activateNotebooksView();
     });
 
@@ -212,6 +225,14 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     this.registerEvent(this.app.vault.on("rename", schedule));
 
     this.app.workspace.onLayoutReady(() => {
+      void this.hydrateDeferredOwnedLeaves();
+      // Hot plugin reloads (e.g. BRAT / dev reload) defer inactive leaves just after onload()
+      for (const delay of [120, 500]) {
+        const id = window.setTimeout(() => {
+          void this.hydrateDeferredOwnedLeaves();
+        }, delay);
+        this.hydrateTimers.push(id);
+      }
       void this.refreshIndex().then(() => {
         if (this.settings.openOnStartup) {
           void this.activateHubView();
@@ -220,12 +241,40 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     });
   }
 
+  /**
+   * Hydrates any background/deferred leaves belonging to this plugin so their
+   * native Obsidian tab icons and localized titles render immediately instead
+   * of showing Obsidian's deferred ghost icon + raw internal view ID.
+   */
+  private async hydrateDeferredOwnedLeaves(): Promise<void> {
+    const deferredLeaves: WorkspaceLeaf[] = [];
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const stateType = leaf.getViewState()?.type;
+      if (!stateType || !OWNED_VIEW_TYPES.has(stateType)) return;
+      if (leaf.isDeferred && typeof leaf.loadIfDeferred === "function") {
+        deferredLeaves.push(leaf);
+      }
+    });
+    for (const leaf of deferredLeaves) {
+      try {
+        await leaf.loadIfDeferred();
+        (leaf as LeafWithHeaderRefresh).updateHeader?.();
+      } catch {
+        // Ignore if leaf detached concurrently
+      }
+    }
+  }
+
   onunload(): void {
     // Never call detachLeavesOfType here (Obsidian guideline)
     if (this.refreshTimer !== null) {
       window.clearTimeout(this.refreshTimer);
       this.refreshTimer = null;
     }
+    for (const id of this.hydrateTimers) {
+      window.clearTimeout(id);
+    }
+    this.hydrateTimers = [];
     this.listeners.clear();
   }
 
