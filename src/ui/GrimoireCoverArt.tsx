@@ -179,6 +179,23 @@ export const GrimoireEmblemIcon: React.FC<{
           <path d="M5.2 13.8h2.2M5.5 16h2.1M16.6 13.8h2.2M16.4 16h2.1" />
         </svg>
       );
+    case "crossandra":
+      return (
+        <svg {...svgBase(size, className)}>
+          {/* Crossandra infundibuliformis: layered 5-lobed fan blossom with opposite pointed leaves */}
+          <path d="M12 8.4c-1.5-2.4-2.1-5.2 0-6 2.1.8 1.5 3.6 0 6z" />
+          <path d="M11 8.8C7.8 7.5 4.8 5.9 5.3 4.1c.9-1.4 3.7.4 5.9 3.9" />
+          <path d="M13 8.8c3.2-1.3 6.2-2.9 5.7-4.7-.9-1.4-3.7.4-5.9 3.9" />
+          <path d="M10.8 9.8C7.3 9.9 3.9 9.4 3.4 11.4c-.4 2 3.1 2.9 7.1.3" />
+          <path d="M13.2 9.8c3.5.1 6.9-.4 7.4 1.6.4 2-3.1 2.9-7.1.3" />
+          <path d="M10.3 11.5c-.8 2.4.2 4.3 1.7 4.3s2.5-1.9 1.7-4.3" />
+          <circle cx="12" cy="9.6" r="1.4" />
+          <circle cx="12" cy="9.6" r="0.45" fill="currentColor" />
+          <path d="M12 15.8v5.7" />
+          <path d="M12 19.6c-2.8-.2-5.1-1.7-6.5-3.8 2.5.2 4.9 1.5 6.5 3.8z" />
+          <path d="M12 19.6c2.8-.2 5.1-1.7 6.5-3.8-2.5.2-4.9 1.5-6.5 3.8z" />
+        </svg>
+      );
     case "owl":
       return (
         <svg {...svgBase(size, className)}>

@@ -192,6 +192,8 @@ export const PartyAndMyCharacterView: React.FC<PartyAndMyCharacterViewProps> = (
         return <IconCheck size={13} />;
       case "excalidraw":
         return <IconImage size={13} />;
+      case "sheet":
+        return <IconShield size={13} />;
       default:
         return <IconFileText size={13} />;
     }

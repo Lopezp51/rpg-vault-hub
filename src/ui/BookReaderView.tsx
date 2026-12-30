@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeEntityName } from "../data/schema";
+import { formatDisplayDate } from "../i18n/index";
 import {
   extractPageImageRefs,
   extractPageMentions,
@@ -59,7 +60,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
   onReadInChronicle,
   onOpenCreateSession,
 }) => {
-  const { index, t, openNote, resolveImageSrc } = useHub();
+  const { index, lang, t, openNote, resolveImageSrc } = useHub();
   const hideSecrets = !gmViewEnabled;
 
   const sortedSessions = useMemo(
@@ -467,7 +468,12 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
                           </span>
                           {(session.chapter || session.date) && (
                             <span className="rvh-toc-item-sub">
-                              {[session.chapter, session.date]
+                              {[
+                                session.chapter,
+                                session.date
+                                  ? formatDisplayDate(session.date, lang)
+                                  : undefined,
+                              ]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>
@@ -596,7 +602,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
               {activeSession.date && (
                 <>
                   <span className="rvh-dot">·</span>
-                  <span>{activeSession.date}</span>
+                  <span>{formatDisplayDate(activeSession.date, lang)}</span>
                 </>
               )}
             </div>
