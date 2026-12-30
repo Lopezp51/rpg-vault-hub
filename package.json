@@ -1,6 +1,6 @@
 {
   "name": "rpg-vault-hub",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Markdown-first interactive campaign book and tabletop RPG hub for Obsidian",
   "main": "main.js",
   "scripts": {
