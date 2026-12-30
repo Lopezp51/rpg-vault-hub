@@ -28,11 +28,11 @@ export class HubView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "RPG Vault Hub";
+    return "RPG Vault";
   }
 
   getIcon(): string {
-    return "compass";
+    return "dices";
   }
 
   triggerAction(kind: HubViewAction): void {
