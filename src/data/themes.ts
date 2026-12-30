@@ -230,6 +230,40 @@ export function normalizeAccentHex(
   return isDark ? ART_DECO_DARK_PALETTE.accent : PARCHMENT_LIGHT_PALETTE.accent;
 }
 
+function computeRichAccentPair(
+  normalized: string,
+  isDark: boolean
+): { richHex: string; labelHex: string } {
+  if (!isDark) {
+    return { richHex: normalized, labelHex: normalized };
+  }
+  const rgb = parseHexColor(normalized);
+  if (!rgb) {
+    return { richHex: normalized, labelHex: normalized };
+  }
+  const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  const richSat = s > 0.08 ? Math.max(s, 0.58) : s;
+  const richLight = Math.min(0.56, Math.max(l, 0.38));
+  const richRgb = hslToRgb(h, richSat, richLight);
+  const richHex = rgbToHex(richRgb.r, richRgb.g, richRgb.b);
+
+  const labelSat = s > 0.08 ? Math.max(s, 0.62) : s;
+  const labelLight = Math.min(0.66, Math.max(l, 0.52));
+  const labelRgb = hslToRgb(h, labelSat, labelLight);
+  const labelHex = rgbToHex(labelRgb.r, labelRgb.g, labelRgb.b);
+
+  return { richHex, labelHex };
+}
+
+/**
+ * Single centralized accent theme builder used across the entire plugin
+ * (Campaign Workspace, Entity Detail, Character Pane, Character Sheets,
+ * Quick Actions, Shelf, and Modals).
+ *
+ * Preserves rich jewel-tone saturation in Dark Mode (so dark crimson stays
+ * deep crimson instead of turning pastel pink) while providing a dedicated
+ * `--rvh-accent-label` token for small eyebrow text on dark surfaces.
+ */
 export function buildCampaignThemeVars(
   accentHex: string | undefined,
   dynamicEnabled: boolean,
@@ -239,11 +273,17 @@ export function buildCampaignThemeVars(
     return {};
   }
   const normalized = normalizeAccentHex(accentHex, isDark);
-  const accent = ensureAccessibleAccent(normalized, isDark);
-  const fg = getContrastForeground(accent);
+  const { richHex, labelHex } = computeRichAccentPair(normalized, isDark);
+  const fg = getContrastForeground(richHex);
   return {
-    "--rvh-accent": accent,
+    "--rvh-accent": richHex,
     "--rvh-accent-fg": fg,
+    "--rvh-accent-rich": richHex,
+    "--rvh-accent-rich-fg": fg,
+    "--rvh-accent-label": labelHex,
+    "--rvh-accent-soft": `color-mix(in srgb, ${richHex} ${isDark ? "18%" : "13%"}, transparent)`,
+    "--rvh-accent-border": `color-mix(in srgb, ${richHex} ${isDark ? "48%" : "36%"}, transparent)`,
+    "--rvh-accent-glow": `color-mix(in srgb, ${richHex} ${isDark ? "24%" : "18%"}, transparent)`,
   };
 }
 

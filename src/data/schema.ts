@@ -3,11 +3,14 @@ import {
   normalizeTrackers,
 } from "./characterTrackers";
 import { normalizeGrimoireConfig } from "./grimoire";
+import { countMarkdownWords } from "./sessionLayers";
 import type {
   AnyEntityRecord,
   CampaignRecord,
   CampaignRole,
   CampaignStatus,
+  CharacterBookChapter,
+  CharacterBookChapterKind,
   Dnd5eSheetSummary,
   EntityType,
   ItemRecord,
@@ -98,6 +101,14 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   "grimoire",
   "grimorio",
   "grimório",
+  "chronicle_grimoire",
+  "book_grimoire",
+  "livro_grimorio",
+  "cronica_grimorio",
+  "book",
+  "livro",
+  "order",
+  "ordem",
   "factions",
   "faction",
   "afiliacao",
@@ -144,6 +155,10 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   "character_edition",
   "character_status",
   "character_campaign",
+  "sheet_note",
+  "ficha",
+  "ficha_nota",
+  "sheet_for",
   "combat",
   "combate",
   "trackers",
@@ -494,14 +509,60 @@ export function parseLocationType(value: unknown): LocationType {
   return "building";
 }
 
+const PC_BOOK_SUBFOLDER_RE =
+  /^(capitulos|chapters|contos|tales|cartas|letters|livro|book|historia|origem|prologo|prologue)$/;
+
+const PC_BOOK_EXPLICIT_TYPES = new Set([
+  "chapter",
+  "capitulo",
+  "conto",
+  "tale",
+  "prologue",
+  "prologo",
+  "letter",
+  "carta",
+  "backstory",
+  "origem",
+]);
+
+function isInsideDedicatedPcFolder(lowerFolder: string): boolean {
+  return /(^|\/)(pcs|personagens|grupo|party)\/[^/]+(\/|$)/.test(lowerFolder);
+}
+
+function isPcBookSubfolderPath(lowerFolder: string): boolean {
+  return /(^|\/)(pcs|personagens|grupo|party)\/[^/]+\/(capitulos|chapters|contos|tales|cartas|letters|livro|book|historia|origem|prologo|prologue)(\/|$)/.test(
+    lowerFolder
+  );
+}
+
 export function parseEntityType(
   fm: Record<string, unknown>,
   fileName: string,
   folder: string
 ): EntityType | null {
+  const lowerFolder = normalizeKey(folder);
+  const inPcFolder = isInsideDedicatedPcFolder(lowerFolder);
   const rawType = asString(getField(fm, ["type", "tipo"]));
   if (rawType) {
     const norm = normalizeKey(rawType);
+    if (norm === "sheet" || norm === "ficha" || norm === "character-sheet") {
+      return null;
+    }
+    // Solo literary chapters/tales/prologues inside a PC's folder belong to that PC's Book,
+    // not to the campaign's Sessions collection.
+    if (inPcFolder && PC_BOOK_EXPLICIT_TYPES.has(norm)) {
+      return null;
+    }
+    if (
+      norm === "conto" ||
+      norm === "tale" ||
+      norm === "prologue" ||
+      norm === "prologo" ||
+      norm === "letter" ||
+      norm === "carta"
+    ) {
+      return null;
+    }
     if (norm === "campaign" || norm === "campanha") return "campaign";
     if (norm === "session" || norm === "sessao" || norm === "chapter" || norm === "capitulo") {
       return "session";
@@ -524,6 +585,20 @@ export function parseEntityType(
     }
   }
 
+  // Solo book notes inside a dedicated PC folder (e.g. `book: true` or `PCs/Cassandra/Capitulos/...`)
+  if (
+    inPcFolder &&
+    (isPcBookSubfolderPath(lowerFolder) ||
+      asBoolean(getField(fm, ["book", "livro"])))
+  ) {
+    return null;
+  }
+
+  // Dedicated character sheet notes (`sheet_for` without explicit entity type) are satellites, not standalone entities
+  if (asString(getField(fm, ["sheet_for"]))) {
+    return null;
+  }
+
   // Fallback heuristics for legacy or automated-dnd-character-sheet notes
   if (asString(getField(fm, ["character_sheet"])) || asString(getField(fm, ["character_id"]))) {
     return "pc";
@@ -538,7 +613,6 @@ export function parseEntityType(
   if (getField(fm, ["Lore de"]) !== undefined) return "lore";
   if (getField(fm, ["Fica em"]) !== undefined) return "location";
 
-  const lowerFolder = normalizeKey(folder);
   if (/(^|\/)(sessoes|sessions|capitulos|chapters)(\/|$)/.test(lowerFolder)) return "session";
   if (/(^|\/)(npcs)(\/|$)/.test(lowerFolder)) return "npc";
   if (/(^|\/)(pcs|personagens|grupo|party)(\/|$)/.test(lowerFolder)) {
@@ -844,6 +918,18 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
         !Array.isArray(rawGrimoire)
           ? normalizeGrimoireConfig(rawGrimoire)
           : undefined;
+      const rawChronicleGrimoire = getField(fm, [
+        "chronicle_grimoire",
+        "book_grimoire",
+        "livro_grimorio",
+        "cronica_grimorio",
+      ]);
+      const chronicleGrimoire =
+        rawChronicleGrimoire &&
+        typeof rawChronicleGrimoire === "object" &&
+        !Array.isArray(rawChronicleGrimoire)
+          ? normalizeGrimoireConfig(rawChronicleGrimoire)
+          : undefined;
 
       const record: PcRecord = {
         ...base,
@@ -855,13 +941,16 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
         factions,
         isMine: asBoolean(getField(fm, ["is_mine", "meu_personagem"])),
         stats,
+        sheetNoteRef: asString(getField(fm, ["sheet_note", "ficha", "ficha_nota"])),
         characterSheet: asString(getField(fm, ["character_sheet"])),
         characterId: asString(getField(fm, ["character_id"])),
         sheetSummary,
         combat,
         trackers: trackers.length > 0 ? trackers : undefined,
         satelliteNotes: [],
+        bookChapters: [],
         grimoire,
+        chronicleGrimoire,
       };
       return record;
     }
@@ -1073,4 +1162,167 @@ export function serializeFrontmatter(fm: Record<string, unknown>): string {
   }
   lines.push("---");
   return lines.join("\n");
+}
+
+export interface CharacterBookChapterInput {
+  path: string;
+  fileName: string;
+  folder: string;
+  pcFolder: string;
+  frontmatter?: Record<string, unknown> | null;
+  body: string;
+  mtime: number;
+}
+
+const PROLOGUE_NAME_RE =
+  /^(?:0+\s*[-._]\s*)?(prologo|prologue|origem|origin|backstory|historia|biografia)(?:\b|$)/;
+const TALE_NAME_RE = /^(?:\d+\s*[-._]\s*)?(conto|tale|carta|letter)(?:\b|$)/;
+const CHAPTER_NAME_RE =
+  /^(?:\d+\s*[-._]\s*)?(capitulo|chapter)(?:\b|$)/;
+
+/**
+ * Classifies whether a note inside a character's dedicated folder is a solo
+ * literary chapter, tale, letter, or prologue belonging to the Character's Book.
+ */
+export function classifyCharacterBookChapter(
+  input: CharacterBookChapterInput
+): CharacterBookChapter | null {
+  const fm = input.frontmatter ?? {};
+  const lowerFile = normalizeKey(input.fileName);
+  if (lowerFile.endsWith(".excalidraw") || lowerFile.includes("excalidraw")) {
+    return null;
+  }
+
+  const rawType = asString(getField(fm, ["type", "tipo"]));
+  const normType = rawType ? normalizeKey(rawType) : "";
+  if (
+    normType === "sheet" ||
+    normType === "ficha" ||
+    normType === "character-sheet" ||
+    asString(getField(fm, ["sheet_for"]))
+  ) {
+    return null;
+  }
+
+  // Must live under the PC's dedicated folder
+  if (!input.pcFolder || !input.path.startsWith(`${input.pcFolder}/`)) {
+    return null;
+  }
+
+  const relFolder =
+    input.folder === input.pcFolder
+      ? ""
+      : input.folder.startsWith(`${input.pcFolder}/`)
+      ? input.folder.slice(input.pcFolder.length + 1)
+      : "";
+  const firstSubfolder = relFolder
+    ? normalizeKey(relFolder.split("/")[0] ?? "")
+    : "";
+
+  const inBookSubfolder =
+    Boolean(firstSubfolder) && PC_BOOK_SUBFOLDER_RE.test(firstSubfolder);
+  const hasBookFlag = asBoolean(getField(fm, ["book", "livro"]));
+  const hasBookType = Boolean(normType) && PC_BOOK_EXPLICIT_TYPES.has(normType);
+  const hasDirectBookName =
+    !relFolder &&
+    (PROLOGUE_NAME_RE.test(lowerFile) ||
+      TALE_NAME_RE.test(lowerFile) ||
+      CHAPTER_NAME_RE.test(lowerFile));
+
+  if (!inBookSubfolder && !hasBookFlag && !hasBookType && !hasDirectBookName) {
+    return null;
+  }
+
+  const explicitOrder = asNumber(
+    getField(fm, ["order", "ordem", "number", "numero", "número"])
+  );
+  const leadingNumMatch = input.fileName.match(/^\s*(\d+)\s*[-._:\s]/);
+  const fileOrder = leadingNumMatch
+    ? Number.parseInt(leadingNumMatch[1], 10)
+    : undefined;
+  const order =
+    explicitOrder !== undefined
+      ? Math.floor(explicitOrder)
+      : fileOrder !== undefined && Number.isFinite(fileOrder)
+      ? fileOrder
+      : undefined;
+
+  let kind: CharacterBookChapterKind = "chapter";
+  if (
+    normType === "prologue" ||
+    normType === "prologo" ||
+    normType === "origem" ||
+    normType === "backstory" ||
+    firstSubfolder === "prologo" ||
+    firstSubfolder === "prologue" ||
+    firstSubfolder === "origem" ||
+    PROLOGUE_NAME_RE.test(lowerFile) ||
+    order === 0
+  ) {
+    kind = "prologue";
+  } else if (
+    normType === "tale" ||
+    normType === "conto" ||
+    normType === "letter" ||
+    normType === "carta" ||
+    firstSubfolder === "contos" ||
+    firstSubfolder === "tales" ||
+    firstSubfolder === "cartas" ||
+    firstSubfolder === "letters" ||
+    TALE_NAME_RE.test(lowerFile)
+  ) {
+    kind = "tale";
+  }
+
+  const titleFromFm = asString(
+    getField(fm, ["title", "titulo", "título", "name", "nome"])
+  );
+  const strippedFileName = input.fileName
+    .replace(/^\s*\d+\s*[-._:]\s*/, "")
+    .trim();
+  const title = titleFromFm || strippedFileName || input.fileName;
+
+  const rawBody = stripYamlFrontmatter(input.body);
+  const wordCount = countMarkdownWords(rawBody);
+
+  return {
+    path: input.path,
+    fileName: input.fileName,
+    title,
+    kind,
+    order,
+    date: asString(getField(fm, ["date", "data"])),
+    act: asString(getField(fm, ["act", "ato"])),
+    subtitle: asString(
+      getField(fm, ["subtitle", "subtitulo", "subtítulo", "chapter", "capitulo", "capítulo"])
+    ),
+    gmOnly: asBoolean(getField(fm, ["gm_only", "gm-only", "somente_mestre"])) || undefined,
+    spoiler: asBoolean(getField(fm, ["spoiler", "spoilers"])) || undefined,
+    wordCount,
+    mtime: input.mtime,
+  };
+}
+
+export function sortCharacterBookChapters(
+  chapters: readonly CharacterBookChapter[]
+): CharacterBookChapter[] {
+  const kindRank: Record<CharacterBookChapterKind, number> = {
+    prologue: 0,
+    tale: 1,
+    chapter: 1,
+  };
+  return [...chapters].sort((a, b) => {
+    const rankDiff = kindRank[a.kind] - kindRank[b.kind];
+    if (rankDiff !== 0) return rankDiff;
+    const aHasOrder = a.order !== undefined;
+    const bHasOrder = b.order !== undefined;
+    if (aHasOrder && bHasOrder && a.order !== b.order) {
+      return (a.order ?? 0) - (b.order ?? 0);
+    }
+    if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
+    if (a.date && b.date && a.date !== b.date) {
+      return a.date.localeCompare(b.date);
+    }
+    return a.title.localeCompare(b.title);
+  });
 }

@@ -3,6 +3,8 @@ import type {
   CampaignRecord,
   HubSettings,
   NotebookLmFormat,
+  PcRecord,
+  SheetPortraitStyle,
   ThemePreset,
   VaultIndex,
   ViewMode,
@@ -28,7 +30,10 @@ export const DEFAULT_SETTINGS: HubSettings = {
   settingsLayout: "tabs",
   lastActiveCampaignSlug: undefined,
   pinnedNotebookTarget: undefined,
+  pinnedChronicleTarget: undefined,
   pinnedChronicleSlug: undefined,
+  pinnedSheetPcPath: undefined,
+  sheetPortraitStyle: "compact",
 };
 
 function isLanguage(value: unknown): value is LanguageSetting {
@@ -49,6 +54,10 @@ function isBookViewMode(value: unknown): value is BookViewMode {
 
 function isNotebookLmFormat(value: unknown): value is NotebookLmFormat {
   return value === "md" || value === "txt";
+}
+
+function isSheetPortraitStyle(value: unknown): value is SheetPortraitStyle {
+  return value === "banner" || value === "compact";
 }
 
 function cleanFolder(value: unknown, fallback: string): string {
@@ -154,11 +163,24 @@ export function normalizeSettings(raw: unknown): HubSettings {
       input.pinnedNotebookTarget.trim().length > 0
         ? input.pinnedNotebookTarget.trim()
         : undefined,
+    pinnedChronicleTarget:
+      typeof input.pinnedChronicleTarget === "string" &&
+      input.pinnedChronicleTarget.trim().length > 0
+        ? input.pinnedChronicleTarget.trim()
+        : undefined,
     pinnedChronicleSlug:
       typeof input.pinnedChronicleSlug === "string" &&
       input.pinnedChronicleSlug.trim().length > 0
         ? input.pinnedChronicleSlug.trim()
         : undefined,
+    pinnedSheetPcPath:
+      typeof input.pinnedSheetPcPath === "string" &&
+      input.pinnedSheetPcPath.trim().length > 0
+        ? input.pinnedSheetPcPath.trim()
+        : undefined,
+    sheetPortraitStyle: isSheetPortraitStyle(input.sheetPortraitStyle)
+      ? input.sheetPortraitStyle
+      : DEFAULT_SETTINGS.sheetPortraitStyle,
   };
 }
 
@@ -246,18 +268,39 @@ export function resolveDefaultNotebookTarget(
 }
 
 /**
- * Resolves which campaign chronicle should open automatically in the Crônica tab.
- * Returns `undefined` when pinned to `"shelf"`.
+ * Resolves which campaign chronicle or character literary book should open
+ * automatically in the Crônica tab. Returns `undefined` when pinned to `"shelf"`.
  */
 export function resolveDefaultChronicleTarget(
-  index: Pick<VaultIndex, "campaigns">,
-  settings: Pick<HubSettings, "lastActiveCampaignSlug" | "pinnedChronicleSlug">
+  index: Pick<VaultIndex, "campaigns"> & Partial<Pick<VaultIndex, "pcs">>,
+  settings: Pick<
+    HubSettings,
+    "lastActiveCampaignSlug" | "pinnedChronicleTarget" | "pinnedChronicleSlug"
+  >
 ): DefaultBookTarget | undefined {
-  const pinned = settings.pinnedChronicleSlug;
-  if (pinned === "shelf") return undefined;
+  const pinnedTarget = settings.pinnedChronicleTarget;
+  if (pinnedTarget === "shelf") return undefined;
 
-  if (pinned) {
-    const match = index.campaigns.find((c) => c.slug === pinned);
+  if (pinnedTarget?.startsWith("pc:")) {
+    const pcPath = pinnedTarget.slice(3);
+    const match = (index.pcs ?? []).find((p) => p.path === pcPath);
+    if (match) {
+      return {
+        pcPath: match.path,
+        campaignSlug: match.campaignSlug || undefined,
+      };
+    }
+  } else if (pinnedTarget?.startsWith("campaign:")) {
+    const slug = pinnedTarget.slice(9);
+    const match = index.campaigns.find((c) => c.slug === slug);
+    if (match) return { campaignSlug: match.slug };
+  }
+
+  const pinnedLegacy = settings.pinnedChronicleSlug;
+  if (pinnedLegacy === "shelf") return undefined;
+
+  if (pinnedLegacy) {
+    const match = index.campaigns.find((c) => c.slug === pinnedLegacy);
     if (match) return { campaignSlug: match.slug };
   }
 
@@ -266,4 +309,34 @@ export function resolveDefaultChronicleTarget(
     settings.lastActiveCampaignSlug
   );
   return activeCampaign ? { campaignSlug: activeCampaign.slug } : undefined;
+}
+
+/**
+ * Resolves the default `isMine` character to open in the Character Sheets view.
+ * Priority: pinnedSheetPcPath -> active campaign `isMine` PC -> first `isMine` PC.
+ */
+export function resolveDefaultSheetPc(
+  index: Pick<VaultIndex, "campaigns" | "pcs">,
+  settings: Pick<HubSettings, "lastActiveCampaignSlug" | "pinnedSheetPcPath">
+): PcRecord | undefined {
+  const minePcs = index.pcs.filter((p) => p.isMine);
+  if (minePcs.length === 0) return undefined;
+
+  if (settings.pinnedSheetPcPath) {
+    const pinned = minePcs.find((p) => p.path === settings.pinnedSheetPcPath);
+    if (pinned) return pinned;
+  }
+
+  const activeCampaign = resolveDefaultActiveCampaign(
+    index.campaigns,
+    settings.lastActiveCampaignSlug
+  );
+  if (activeCampaign) {
+    const campaignMine = minePcs.find(
+      (p) => p.campaignSlug === activeCampaign.slug
+    );
+    if (campaignMine) return campaignMine;
+  }
+
+  return [...minePcs].sort((a, b) => a.title.localeCompare(b.title))[0];
 }
