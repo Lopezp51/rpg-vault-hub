@@ -1,14 +1,22 @@
 import type { App, TFile } from "obsidian";
 import { computeBacklinks } from "../data/backlinks";
 import {
+  classifyCharacterBookChapter,
   normalizeEntityName,
   parseEntityFromNote,
   slugify,
+  sortCharacterBookChapters,
+  stripWikilink,
 } from "../data/schema";
+import {
+  detectTtrpgToolkitBlocks,
+  isSheetNoteFileName,
+} from "../data/ttrpgSheetTemplate";
 import { enrichPcsWithCharacterSheets } from "./characterSheetBridge";
 import type {
   AnyEntityRecord,
   CampaignRecord,
+  CharacterBookChapter,
   HubSettings,
   ItemRecord,
   LocationRecord,
@@ -35,6 +43,9 @@ function classifySatelliteKind(fileName: string): SatelliteNote["kind"] {
   if (lower.endsWith(".excalidraw") || lower.includes("excalidraw")) {
     return "excalidraw";
   }
+  if (isSheetNoteFileName(fileName)) {
+    return "sheet";
+  }
   if (lower.includes("quote") || lower.includes("citac") || lower.includes("citaç") || lower.includes("frase")) {
     return "quotes";
   }
@@ -42,6 +53,54 @@ function classifySatelliteKind(fileName: string): SatelliteNote["kind"] {
     return "reminders";
   }
   return "notes";
+}
+
+function resolveSheetNotePath(
+  app: App,
+  pc: PcRecord,
+  satellites: readonly SatelliteNote[]
+): string | undefined {
+  if (pc.sheetNoteRef) {
+    const cleaned = stripWikilink(pc.sheetNoteRef).trim().replace(/^\/+/, "");
+    if (cleaned) {
+      const candidates: string[] = [];
+      const withMd = cleaned.toLowerCase().endsWith(".md")
+        ? cleaned
+        : `${cleaned}.md`;
+      if (pc.folder && !cleaned.includes("/")) {
+        candidates.push(`${pc.folder}/${withMd}`);
+      }
+      candidates.push(withMd);
+      for (const candidate of candidates) {
+        const hit = app.vault.getAbstractFileByPath(candidate);
+        if (hit && "extension" in hit) {
+          return hit.path;
+        }
+      }
+      const linkTarget = app.metadataCache.getFirstLinkpathDest(
+        cleaned.replace(/\.md$/i, ""),
+        pc.path
+      );
+      if (linkTarget) {
+        return linkTarget.path;
+      }
+    }
+  }
+
+  const sheetSatellites = satellites.filter((s) => s.kind === "sheet");
+  if (sheetSatellites.length > 0) {
+    const exact = sheetSatellites.find((s) => {
+      const norm = s.fileName.trim().toLowerCase();
+      return norm === "ficha" || norm === "sheet" || norm === "ficha completa";
+    });
+    return (exact ?? sheetSatellites[0]).path;
+  }
+
+  if (detectTtrpgToolkitBlocks(pc.rawBody)) {
+    return pc.path;
+  }
+
+  return undefined;
 }
 
 function inferCampaignNameFromPath(
@@ -86,7 +145,11 @@ export async function scanVaultIndex(
   const monsters: MonsterRecord[] = [];
 
   const campaignByFolder = new Map<string, CampaignRecord>();
-  const nonEntityFiles: TFile[] = [];
+  const nonEntityFiles: {
+    file: TFile;
+    frontmatter?: Record<string, unknown>;
+    body: string;
+  }[] = [];
 
   // Pass 1: discover campaign notes first so child notes inherit campaign metadata accurately
   const relevantFiles: TFile[] = [];
@@ -147,7 +210,7 @@ export async function scanVaultIndex(
 
     // Skip excalidraw files as main entities, keep as potential satellite notes
     if (file.basename.toLowerCase().endsWith(".excalidraw")) {
-      nonEntityFiles.push(file);
+      nonEntityFiles.push({ file, frontmatter: fm, body: "" });
       continue;
     }
 
@@ -169,7 +232,7 @@ export async function scanVaultIndex(
     });
 
     if (!parsed) {
-      nonEntityFiles.push(file);
+      nonEntityFiles.push({ file, frontmatter: fm, body });
       continue;
     }
 
@@ -202,34 +265,59 @@ export async function scanVaultIndex(
     }
   }
 
-  // Pass 3: Detect satellite notes for PCs (especially is_mine: true) living in dedicated character folders
+  // Pass 3: Detect satellite notes for PCs and resolve linked/embedded TTRPG sheet notes
   for (const pc of pcs) {
-    if (!pc.folder) continue;
-    // Check if the PC sits inside a dedicated subfolder (not directly in PCs/ or Campaign root)
-    const folderLastSegment = pc.folder.split("/").pop()?.toLowerCase() ?? "";
+    const folderLastSegment = pc.folder
+      ? pc.folder.split("/").pop()?.toLowerCase() ?? ""
+      : "";
     const isGenericPcFolder =
+      !pc.folder ||
       folderLastSegment === "pcs" ||
       folderLastSegment === "personagens" ||
       folderLastSegment === "grupo" ||
       folderLastSegment === "party";
-    if (isGenericPcFolder) continue;
 
     const satellites: SatelliteNote[] = [];
-    for (const file of nonEntityFiles) {
-      if (file.path === pc.path) continue;
-      if (getParentFolder(file.path) === pc.folder) {
-        const cleanTitle = file.basename.replace(/\.excalidraw$/i, "");
-        satellites.push({
+    const bookChapters: CharacterBookChapter[] = [];
+    if (!isGenericPcFolder) {
+      for (const entry of nonEntityFiles) {
+        const { file, frontmatter, body } = entry;
+        if (file.path === pc.path) continue;
+        if (!file.path.startsWith(`${pc.folder}/`)) continue;
+
+        const fileFolder = getParentFolder(file.path);
+        const chapter = classifyCharacterBookChapter({
           path: file.path,
           fileName: file.basename,
-          title: cleanTitle,
-          kind: classifySatelliteKind(file.basename),
+          folder: fileFolder,
+          pcFolder: pc.folder,
+          frontmatter,
+          body,
           mtime: file.stat.mtime,
         });
+
+        if (chapter) {
+          bookChapters.push(chapter);
+          continue;
+        }
+
+        if (fileFolder === pc.folder) {
+          const cleanTitle = file.basename.replace(/\.excalidraw$/i, "");
+          satellites.push({
+            path: file.path,
+            fileName: file.basename,
+            title: cleanTitle,
+            kind: classifySatelliteKind(file.basename),
+            mtime: file.stat.mtime,
+          });
+        }
       }
+      satellites.sort((a, b) => a.title.localeCompare(b.title));
+      pc.satelliteNotes = satellites;
+      pc.bookChapters = sortCharacterBookChapters(bookChapters);
     }
-    satellites.sort((a, b) => a.title.localeCompare(b.title));
-    pc.satelliteNotes = satellites;
+
+    pc.sheetNotePath = resolveSheetNotePath(app, pc, satellites);
   }
 
   // Pass 4: Read-only sidecar JSON summary for automated-dnd-character-sheet (when opt-in enabled)

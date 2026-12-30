@@ -1,5 +1,10 @@
 import { getLanguage, Notice, Plugin, type WorkspaceLeaf } from "obsidian";
-import { DEFAULT_SETTINGS, normalizeSettings } from "./data/settings";
+import {
+  DEFAULT_SETTINGS,
+  normalizeSettings,
+  resolveDefaultActiveCampaign,
+  resolveDefaultSheetPc,
+} from "./data/settings";
 import type { EntityType, HubSettings, VaultIndex } from "./data/types";
 import { resolveLanguage, t } from "./i18n/index";
 import {
@@ -17,6 +22,10 @@ import {
   CHARACTER_PANE_VIEW_TYPE,
   CharacterPaneView,
 } from "./ui/CharacterPaneView";
+import {
+  CHARACTER_SHEETS_VIEW_TYPE,
+  CharacterSheetsView,
+} from "./ui/CharacterSheetsView";
 import type { BookViewTarget, HubViewAction } from "./ui/HubContext";
 import { HUB_VIEW_TYPE, HubView, type HubViewHost } from "./ui/HubView";
 import {
@@ -63,6 +72,7 @@ const OWNED_VIEW_TYPES = new Set<string>([
   HUB_VIEW_TYPE,
   NOTEBOOKS_VIEW_TYPE,
   CHRONICLE_VIEW_TYPE,
+  CHARACTER_SHEETS_VIEW_TYPE,
   CHARACTER_PANE_VIEW_TYPE,
   QUICK_ACTIONS_VIEW_TYPE,
 ]);
@@ -97,6 +107,10 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       return new ChronicleView(leaf, this);
     });
 
+    this.registerView(CHARACTER_SHEETS_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
+      return new CharacterSheetsView(leaf, this);
+    });
+
     this.registerView(CHARACTER_PANE_VIEW_TYPE, (leaf: WorkspaceLeaf) => {
       return new CharacterPaneView(leaf, this);
     });
@@ -115,6 +129,10 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
 
     this.addRibbonIcon("feather", t(lang, "command.openChronicle"), () => {
       void this.activateChronicleView();
+    });
+
+    this.addRibbonIcon("shield", t(lang, "command.openSheets"), () => {
+      void this.activateSheetsView();
     });
 
     this.addCommand({
@@ -138,6 +156,14 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       name: t(lang, "command.openChronicle"),
       callback: () => {
         void this.activateChronicleView();
+      },
+    });
+
+    this.addCommand({
+      id: "open-character-sheets",
+      name: t(lang, "command.openSheets"),
+      callback: () => {
+        void this.activateSheetsView();
       },
     });
 
@@ -380,6 +406,10 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       await this.activateChronicleView();
       return;
     }
+    if (action === "open-sheets") {
+      await this.activateSheetsView();
+      return;
+    }
 
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(HUB_VIEW_TYPE)[0];
@@ -437,6 +467,64 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     }
   }
 
+  async activateSheetsView(pcPath?: string): Promise<void> {
+    const { workspace } = this.app;
+    const existingLeaves = workspace.getLeavesOfType(CHARACTER_SHEETS_VIEW_TYPE);
+    let leaf = existingLeaves.find((l) => l.getRoot() === workspace.rootSplit);
+
+    if (!leaf) {
+      // Ensure new tab opens in the main center split rather than a focused sidebar
+      const centerAnchor =
+        workspace.getLeavesOfType(CHRONICLE_VIEW_TYPE)[0] ??
+        workspace.getLeavesOfType(NOTEBOOKS_VIEW_TYPE)[0] ??
+        workspace.getLeavesOfType(HUB_VIEW_TYPE)[0];
+      if (centerAnchor) {
+        workspace.setActiveLeaf(centerAnchor, { focus: false });
+      }
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({
+        type: CHARACTER_SHEETS_VIEW_TYPE,
+        active: true,
+        state: pcPath ? { pcPath } : undefined,
+      });
+    }
+
+    await workspace.revealLeaf(leaf);
+
+    if (pcPath && leaf.view instanceof CharacterSheetsView) {
+      leaf.view.selectCharacter(pcPath);
+    }
+  }
+
+  async openNotebookSplitForPc(
+    pcPath: string,
+    campaignSlug?: string
+  ): Promise<void> {
+    const { workspace } = this.app;
+    const target: BookViewTarget = { pcPath, campaignSlug };
+    const existingLeaf = workspace.getLeavesOfType(NOTEBOOKS_VIEW_TYPE)[0];
+    const sheetsLeaf = workspace.getLeavesOfType(CHARACTER_SHEETS_VIEW_TYPE)[0];
+
+    let leaf = existingLeaf;
+    // Open a dedicated vertical split beside the sheet when Notebooks isn't open
+    // or shares the exact same tab group as the sheet leaf.
+    const sameParent =
+      Boolean(leaf && sheetsLeaf && leaf.parent === sheetsLeaf.parent);
+    if (!leaf || sameParent) {
+      leaf = workspace.getLeaf("split", "vertical");
+      await leaf.setViewState({
+        type: NOTEBOOKS_VIEW_TYPE,
+        active: true,
+        state: { pcPath, campaignSlug },
+      });
+    }
+
+    await workspace.revealLeaf(leaf);
+    if (leaf.view instanceof NotebooksView) {
+      leaf.view.openTarget(target);
+    }
+  }
+
   async activateCharacterPane(pcPath?: string): Promise<void> {
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(CHARACTER_PANE_VIEW_TYPE)[0];
@@ -483,17 +571,68 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     await workspace.revealLeaf(leaf);
   }
 
-  async setupTabletopLayout(): Promise<void> {
-    // 1. Sidebars: Quick Actions (left) + Character Pane (right, expanded)
-    await this.activateQuickActionsPane();
-    await this.activateCharacterPane();
+  async activateSheetsInRightSidebar(pcPath?: string): Promise<void> {
+    const { workspace } = this.app;
+    const existingLeaves = workspace.getLeavesOfType(CHARACTER_SHEETS_VIEW_TYPE);
+    const rightSplit = workspace.rightSplit as unknown as
+      | (ExpandableSplit & { children?: unknown[] })
+      | undefined;
 
-    // 2. Center 3 native tabs: RPG Vault Hub | Cadernos | Crônica
+    let leaf = existingLeaves.find((l) => l.getRoot() === workspace.rightSplit);
+
+    if (!leaf) {
+      const rightLeaf = workspace.getRightLeaf(false);
+      leaf = rightLeaf ?? workspace.getLeaf("split", "vertical");
+      await leaf.setViewState({
+        type: CHARACTER_SHEETS_VIEW_TYPE,
+        active: true,
+        state: pcPath ? { pcPath } : undefined,
+      });
+    }
+
+    if (rightSplit?.collapsed) {
+      rightSplit.expand?.();
+    }
+
+    await workspace.revealLeaf(leaf);
+
+    if (pcPath && leaf.view instanceof CharacterSheetsView) {
+      leaf.view.selectCharacter(pcPath);
+    }
+  }
+
+  async setupTabletopLayout(): Promise<void> {
+    const activeCampaign = resolveDefaultActiveCampaign(
+      this.index.campaigns,
+      this.settings.lastActiveCampaignSlug
+    );
+    const campaignMinePcs = activeCampaign
+      ? this.index.pcs.filter(
+          (pc) => pc.isMine && pc.campaignSlug === activeCampaign.slug
+        )
+      : [];
+    const pinnedInActiveCampaign = this.settings.pinnedSheetPcPath
+      ? campaignMinePcs.find(
+          (pc) => pc.path === this.settings.pinnedSheetPcPath
+        )
+      : undefined;
+    const activeSheetPc =
+      pinnedInActiveCampaign ??
+      campaignMinePcs[0] ??
+      resolveDefaultSheetPc(this.index, this.settings);
+
+    // 1. Sidebars: Quick Actions (left) + Character Pane & Active Character Sheet (right, expanded)
+    await this.activateQuickActionsPane();
+    await this.activateCharacterPane(activeSheetPc?.path);
+    await this.activateSheetsInRightSidebar(activeSheetPc?.path);
+
+    // 2. Center 4 native tabs: RPG Vault Hub | Cadernos | Crônica | Fichas
     await this.activateHubView();
     await this.activateNotebooksView();
     await this.activateChronicleView();
+    await this.activateSheetsView(activeSheetPc?.path);
 
-    // 3. Focus back on RPG Vault Hub in the center tab bar
+    // 3. Focus back on RPG Vault Hub in the center tab bar (with Sheet docked on the right)
     await this.activateHubView();
     new Notice(t(this.getCurrentLang(), "tabletopLayout.appliedNotice"));
   }
