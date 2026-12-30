@@ -15,10 +15,15 @@ import {
   goBack,
   goForward,
   pushHistory,
-  type HubTopMode,
+  replaceCurrentEntry,
   type NavigationHistory,
 } from "../data/navigationHistory";
 import { normalizeEntityName } from "../data/schema";
+import {
+  formatNotebookPinKey,
+  resolveDefaultChronicleTarget,
+  resolveDefaultNotebookTarget,
+} from "../data/settings";
 import type {
   AnyEntityRecord,
   CampaignRecord,
@@ -39,11 +44,6 @@ import {
 } from "./HubContext";
 import type { HubViewHost } from "./HubView";
 import {
-  IconArrowLeft,
-  IconArrowRight,
-  IconBookOpen,
-  IconCompass,
-  IconFeather,
   IconLayoutColumns,
   IconRefresh,
   IconSettings,
@@ -149,6 +149,17 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const lastTargetNonceRef = useRef<number>(0);
   const lastNavNonceRef = useRef<number>(0);
+  const didAutoOpenDefaultRef = useRef<boolean>(
+    Boolean(initialState?.campaignSlug || initialState?.pcPath)
+  );
+
+  const defaultBookTarget = useMemo(
+    () =>
+      isChronicle
+        ? resolveDefaultChronicleTarget(index, settings)
+        : resolveDefaultNotebookTarget(index, settings),
+    [isChronicle, index, settings]
+  );
 
   const route = currentEntry(history);
   const hasBack = canGoBack(history);
@@ -183,6 +194,58 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
       return res.history;
     });
   }, []);
+
+  // Auto-open the pinned/default book once the vault index loads (0 clicks!)
+  useEffect(() => {
+    if (didAutoOpenDefaultRef.current) return;
+    if (index.indexedAt === 0) return;
+    didAutoOpenDefaultRef.current = true;
+
+    if (route.kind === "shelf" && defaultBookTarget) {
+      setHistory((prev) =>
+        replaceCurrentEntry(prev, {
+          kind: "book",
+          campaignSlug: defaultBookTarget.campaignSlug,
+          pcPath: defaultBookTarget.pcPath,
+        })
+      );
+      setRouteSyncNonce((n) => n + 1);
+    }
+  }, [index.indexedAt, route.kind, defaultBookTarget]);
+
+  const handleTogglePinCharacter = useCallback(
+    (pc: PcRecord) => {
+      const targetKey = formatNotebookPinKey({
+        pcPath: pc.path,
+        campaignSlug: pc.campaignSlug || undefined,
+      });
+      const isCurrentlyDefault = defaultBookTarget?.pcPath === pc.path;
+      void plugin.saveSettings({
+        pinnedNotebookTarget: isCurrentlyDefault ? "shelf" : targetKey,
+      });
+    },
+    [defaultBookTarget, plugin]
+  );
+
+  const handleTogglePinCampaign = useCallback(
+    (camp: CampaignRecord) => {
+      if (isChronicle) {
+        const isCurrentlyDefault = defaultBookTarget?.campaignSlug === camp.slug;
+        void plugin.saveSettings({
+          pinnedChronicleSlug: isCurrentlyDefault ? "shelf" : camp.slug,
+        });
+      } else {
+        const targetKey = formatNotebookPinKey({ campaignSlug: camp.slug });
+        const isCurrentlyDefault =
+          !defaultBookTarget?.pcPath &&
+          defaultBookTarget?.campaignSlug === camp.slug;
+        void plugin.saveSettings({
+          pinnedNotebookTarget: isCurrentlyDefault ? "shelf" : targetKey,
+        });
+      }
+    },
+    [isChronicle, defaultBookTarget, plugin]
+  );
 
   // Persist current route back to ItemView state so Obsidian restores it on restart
   useEffect(() => {
@@ -426,29 +489,6 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
     [index.byName, activeCampaign?.slug, openNote]
   );
 
-  const handleSwitchTopMode = useCallback(
-    (nextMode: HubTopMode) => {
-      if (nextMode === "hub") {
-        void plugin.activateHubView();
-        return;
-      }
-      if (nextMode === "notebooks") {
-        if (!isChronicle) {
-          navigate({ kind: "shelf" });
-        } else {
-          void plugin.activateNotebooksView();
-        }
-        return;
-      }
-      if (isChronicle) {
-        navigate({ kind: "shelf" });
-      } else {
-        void plugin.activateChronicleView();
-      }
-    },
-    [plugin, isChronicle, navigate]
-  );
-
   const contextValue: HubContextValue = useMemo(
     () => ({
       app,
@@ -498,134 +538,37 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
     .filter(Boolean)
     .join(" ");
 
+  const isCurrentBookPinned = useMemo(() => {
+    if (!defaultBookTarget) return false;
+    if (activeCharacter && !isChronicle) {
+      return defaultBookTarget.pcPath === activeCharacter.path;
+    }
+    if (activeCampaign) {
+      return (
+        !defaultBookTarget.pcPath &&
+        defaultBookTarget.campaignSlug === activeCampaign.slug
+      );
+    }
+    return false;
+  }, [defaultBookTarget, activeCharacter, activeCampaign, isChronicle]);
+
+  const handleToggleCurrentBookPin = useCallback(() => {
+    if (activeCharacter && !isChronicle) {
+      handleTogglePinCharacter(activeCharacter);
+    } else if (activeCampaign) {
+      handleTogglePinCampaign(activeCampaign);
+    }
+  }, [
+    activeCharacter,
+    activeCampaign,
+    isChronicle,
+    handleTogglePinCharacter,
+    handleTogglePinCampaign,
+  ]);
+
   return (
     <HubProvider value={contextValue}>
       <div ref={rootRef} className={rootClasses}>
-        {!isImmersiveBook && (
-          <header className="rvh-topbar">
-            <div className="rvh-topbar-left">
-              <div className="rvh-history-controls">
-                <button
-                  type="button"
-                  className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
-                  onClick={handleGoBack}
-                  disabled={!hasBack}
-                  title={t("nav.backHistory")}
-                  aria-label={t("nav.backHistory")}
-                >
-                  <IconArrowLeft size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="rvh-icon-btn rvh-icon-btn--sm rvh-history-btn"
-                  onClick={handleGoForward}
-                  disabled={!hasForward}
-                  title={t("nav.forwardHistory")}
-                  aria-label={t("nav.forwardHistory")}
-                >
-                  <IconArrowRight size={14} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className="rvh-brand"
-                onClick={() => void plugin.activateHubView()}
-              >
-                <span className="rvh-brand-mark">
-                  {isChronicle ? (
-                    <IconFeather size={16} />
-                  ) : (
-                    <IconBookOpen size={16} />
-                  )}
-                </span>
-                <span className="rvh-brand-text">
-                  {isChronicle
-                    ? t("nav.modeChronicle")
-                    : t("nav.modeNotebooks")}
-                </span>
-              </button>
-
-              {/* Quick Switcher Between the 3 Separate Native Obsidian Tabs */}
-              <nav
-                className="rvh-global-nav rvh-mode-nav"
-                aria-label={t("app.name")}
-              >
-                <button
-                  type="button"
-                  className="rvh-nav-pill"
-                  onClick={() => handleSwitchTopMode("hub")}
-                >
-                  <IconCompass size={14} />
-                  <span>{t("nav.modeHub")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    !isChronicle
-                      ? "rvh-nav-pill rvh-nav-pill--active"
-                      : "rvh-nav-pill"
-                  }
-                  onClick={() => handleSwitchTopMode("notebooks")}
-                >
-                  <IconBookOpen size={14} />
-                  <span>{t("nav.modeNotebooks")}</span>
-                  <span className="rvh-nav-badge">
-                    {index.pcs.filter((p) => p.isMine).length +
-                      index.campaigns.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    isChronicle
-                      ? "rvh-nav-pill rvh-nav-pill--active"
-                      : "rvh-nav-pill"
-                  }
-                  onClick={() => handleSwitchTopMode("chronicle")}
-                >
-                  <IconFeather size={14} />
-                  <span>{t("nav.modeChronicle")}</span>
-                </button>
-              </nav>
-            </div>
-
-            <div className="rvh-topbar-right">
-              <button
-                type="button"
-                className="rvh-btn rvh-btn--ghost rvh-btn--sm rvh-tabletop-btn"
-                onClick={() => void plugin.setupTabletopLayout()}
-                title={t("command.setupTabletopLayout")}
-              >
-                <IconLayoutColumns size={14} />
-                <span>{t("action.tabletopLayout")}</span>
-              </button>
-              <button
-                type="button"
-                className={
-                  refreshing ? "rvh-icon-btn rvh-spinning" : "rvh-icon-btn"
-                }
-                onClick={() => void refresh()}
-                title={t("nav.refresh")}
-                aria-label={t("nav.refresh")}
-              >
-                <IconRefresh size={15} />
-              </button>
-              <button
-                type="button"
-                className="rvh-icon-btn"
-                onClick={() => plugin.openSettingsTab()}
-                title={t("nav.openSettings")}
-                aria-label={t("nav.openSettings")}
-              >
-                <IconSettings size={15} />
-              </button>
-            </div>
-          </header>
-        )}
-
         <main
           className={
             isImmersiveBook
@@ -646,17 +589,14 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                 route.kind === "book" ? route.sessionPath : undefined
               }
               routeSyncNonce={routeSyncNonce}
-              canGoBack={hasBack}
-              canGoForward={hasForward}
-              onGoBack={handleGoBack}
-              onGoForward={handleGoForward}
+              isPinnedDefault={isCurrentBookPinned}
+              onTogglePinDefault={handleToggleCurrentBookPin}
               onBackToShelf={() =>
                 navigate({
                   kind: "shelf",
                   shelfTab: activeCharacter ? "characters" : "campaigns",
                 })
               }
-              onSwitchTopMode={handleSwitchTopMode}
               onAnchorChange={(pageAnchor, sessionPath) =>
                 navigate({
                   kind: "book",
@@ -668,24 +608,6 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                   sessionPath,
                 })
               }
-              onOpenInChronicle={
-                activeCampaign
-                  ? (sessionPath) =>
-                      void plugin.activateChronicleView({
-                        campaignSlug: activeCampaign.slug,
-                        sessionPath,
-                      })
-                  : undefined
-              }
-              onOpenEntityInNotebook={
-                activeCampaign
-                  ? (targetName) =>
-                      void plugin.activateNotebooksView({
-                        campaignSlug: activeCampaign.slug,
-                        pageAnchor: `entity-name:${targetName}`,
-                      })
-                  : undefined
-              }
             />
           ) : (
             <BookShelfView
@@ -693,6 +615,9 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
               initialShelfTab={
                 route.kind === "shelf" ? route.shelfTab : undefined
               }
+              defaultTarget={defaultBookTarget}
+              onTogglePinCharacter={handleTogglePinCharacter}
+              onTogglePinCampaign={handleTogglePinCampaign}
               onShelfTabChange={(tab) =>
                 navigate({ kind: "shelf", shelfTab: tab })
               }
@@ -737,6 +662,39 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
               }}
               onCreateCampaign={() => plugin.openCreateEntityModal("campaign")}
               onCreateCharacter={() => plugin.openCreateEntityModal("pc")}
+              utilityActions={
+                <>
+                  <button
+                    type="button"
+                    className="rvh-icon-btn"
+                    onClick={() => void plugin.setupTabletopLayout()}
+                    title={t("command.setupTabletopLayout")}
+                    aria-label={t("command.setupTabletopLayout")}
+                  >
+                    <IconLayoutColumns size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      refreshing ? "rvh-icon-btn rvh-spinning" : "rvh-icon-btn"
+                    }
+                    onClick={() => void refresh()}
+                    title={t("nav.refresh")}
+                    aria-label={t("nav.refresh")}
+                  >
+                    <IconRefresh size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="rvh-icon-btn"
+                    onClick={() => plugin.openSettingsTab()}
+                    title={t("nav.openSettings")}
+                    aria-label={t("nav.openSettings")}
+                  >
+                    <IconSettings size={15} />
+                  </button>
+                </>
+              }
             />
           )}
         </main>
@@ -880,7 +838,7 @@ export class NotebooksView extends BaseBookTabView {
   }
 
   getIcon(): string {
-    return "book-open";
+    return "book-marked";
   }
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   computeChronicleStats,
   resolveCampaignGrimoireConfig,
@@ -9,9 +9,11 @@ import type { CampaignRecord, GrimoireBookMode, PcRecord } from "../data/types";
 import { GrimoireCoverArt } from "./GrimoireCoverArt";
 import { useHub } from "./HubContext";
 import {
+  IconBookMarked,
   IconBookOpen,
   IconFeather,
   IconPalette,
+  IconPin,
   IconPlus,
   IconShield,
 } from "./icons";
@@ -21,45 +23,36 @@ export type NotebookShelfTab = "characters" | "campaigns";
 interface BookShelfViewProps {
   mode: GrimoireBookMode;
   initialShelfTab?: NotebookShelfTab;
+  defaultTarget?: { readonly pcPath?: string; readonly campaignSlug?: string };
   onShelfTabChange?: (tab: NotebookShelfTab) => void;
   onSelectCampaign: (campaign: CampaignRecord) => void;
   onSelectCharacter?: (pc: PcRecord) => void;
   onCustomizeCampaign?: (campaign: CampaignRecord) => void;
   onCustomizeCharacter?: (pc: PcRecord) => void;
+  onTogglePinCharacter?: (pc: PcRecord) => void;
+  onTogglePinCampaign?: (campaign: CampaignRecord) => void;
   onCreateCampaign: () => void;
   onCreateCharacter?: () => void;
+  utilityActions?: React.ReactNode;
 }
 
 export const BookShelfView: React.FC<BookShelfViewProps> = ({
   mode,
-  initialShelfTab,
-  onShelfTabChange,
+  defaultTarget,
   onSelectCampaign,
   onSelectCharacter,
   onCustomizeCampaign,
   onCustomizeCharacter,
+  onTogglePinCharacter,
+  onTogglePinCampaign,
   onCreateCampaign,
   onCreateCharacter,
+  utilityActions,
 }) => {
   const { index, t, resolveImageSrc } = useHub();
 
   const isChronicle = mode === "chronicle";
-  const [shelfTab, setShelfTab] = useState<NotebookShelfTab>(
-    initialShelfTab ?? "characters"
-  );
-
-  useEffect(() => {
-    if (initialShelfTab) {
-      setShelfTab(initialShelfTab);
-    }
-  }, [initialShelfTab]);
-
-  const activeTab: NotebookShelfTab = isChronicle ? "campaigns" : shelfTab;
-
-  const handleChangeTab = (next: NotebookShelfTab): void => {
-    setShelfTab(next);
-    onShelfTabChange?.(next);
-  };
+  const activeTab: NotebookShelfTab = isChronicle ? "campaigns" : "characters";
 
   const characterItems = useMemo(() => {
     const myPcs = index.pcs
@@ -168,10 +161,8 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
           <div className="rvh-shelf-eyebrow">
             {isChronicle ? (
               <IconFeather size={14} />
-            ) : activeTab === "characters" ? (
-              <IconShield size={14} />
             ) : (
-              <IconBookOpen size={14} />
+              <IconBookMarked size={14} />
             )}
             <span>
               {isChronicle
@@ -183,49 +174,11 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
           <p className="rvh-shelf-subtitle">{headerSubtitle}</p>
         </div>
 
-        {/* Characters-First Segmented Switcher in Cadernos Mode */}
-        {!isChronicle && (
-          <div
-            className="rvh-segmented rvh-shelf-switcher"
-            role="tablist"
-            aria-label={t("nav.modeNotebooks")}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "characters"}
-              className={
-                activeTab === "characters"
-                  ? "rvh-seg-btn rvh-seg-btn--active rvh-shelf-switch-btn"
-                  : "rvh-seg-btn rvh-shelf-switch-btn"
-              }
-              onClick={() => handleChangeTab("characters")}
-            >
-              <IconShield size={13} />
-              <span>{t("shelf.notebooks.tabCharacters")}</span>
-              <span className="rvh-shelf-switch-count">
-                {characterItems.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "campaigns"}
-              className={
-                activeTab === "campaigns"
-                  ? "rvh-seg-btn rvh-seg-btn--active rvh-shelf-switch-btn"
-                  : "rvh-seg-btn rvh-shelf-switch-btn"
-              }
-              onClick={() => handleChangeTab("campaigns")}
-            >
-              <IconBookOpen size={13} />
-              <span>{t("shelf.notebooks.tabCampaigns")}</span>
-              <span className="rvh-shelf-switch-count">
-                {index.campaigns.length}
-              </span>
-            </button>
-          </div>
-        )}
+        <div className="rvh-shelf-header-actions">
+          {utilityActions && (
+            <div className="rvh-shelf-utility-actions">{utilityActions}</div>
+          )}
+        </div>
       </header>
 
       {/* ================= CHARACTER JOURNALS SHELF ================= */}
@@ -317,6 +270,29 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   onKeyDown={(evt) => handleCharacterKeyDown(evt, pc)}
                   aria-labelledby={titleId}
                 >
+                  {onTogglePinCharacter && (
+                    <button
+                      type="button"
+                      className={
+                        defaultTarget?.pcPath === pc.path
+                          ? "rvh-shelf-pin-btn rvh-shelf-pin-btn--active"
+                          : "rvh-shelf-pin-btn"
+                      }
+                      onClick={(evt) => {
+                        evt.stopPropagation();
+                        onTogglePinCharacter(pc);
+                      }}
+                      title={
+                        defaultTarget?.pcPath === pc.path
+                          ? t("pin.bookPinned")
+                          : t("pin.bookDefault")
+                      }
+                      aria-pressed={defaultTarget?.pcPath === pc.path}
+                    >
+                      <IconPin size={13} />
+                    </button>
+                  )}
+
                   {onCustomizeCharacter && (
                     <button
                       type="button"
@@ -467,6 +443,34 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                 onKeyDown={(evt) => handleCampaignKeyDown(evt, campaign)}
                 aria-labelledby={titleId}
               >
+                {onTogglePinCampaign && (
+                  <button
+                    type="button"
+                    className={
+                      !defaultTarget?.pcPath &&
+                      defaultTarget?.campaignSlug === campaign.slug
+                        ? "rvh-shelf-pin-btn rvh-shelf-pin-btn--active"
+                        : "rvh-shelf-pin-btn"
+                    }
+                    onClick={(evt) => {
+                      evt.stopPropagation();
+                      onTogglePinCampaign(campaign);
+                    }}
+                    title={
+                      !defaultTarget?.pcPath &&
+                      defaultTarget?.campaignSlug === campaign.slug
+                        ? t("pin.bookPinned")
+                        : t("pin.bookDefault")
+                    }
+                    aria-pressed={
+                      !defaultTarget?.pcPath &&
+                      defaultTarget?.campaignSlug === campaign.slug
+                    }
+                  >
+                    <IconPin size={13} />
+                  </button>
+                )}
+
                 {onCustomizeCampaign && (
                   <button
                     type="button"

@@ -10,13 +10,14 @@ import {
   goForward,
   INITIAL_HUB_ROUTE,
   pushHistory,
+  replaceCurrentEntry,
   type HubCampaignTab,
   type HubGlobalTab,
   type HubRoute,
-  type HubTopMode,
   type NavigationHistory,
 } from "../data/navigationHistory";
 import { normalizeEntityName } from "../data/schema";
+import { resolveDefaultActiveCampaign } from "../data/settings";
 import type {
   AnyEntityRecord,
   CampaignRecord,
@@ -43,10 +44,11 @@ import {
 import {
   IconArrowLeft,
   IconArrowRight,
-  IconBookOpen,
+  IconCheck,
+  IconChevronDown,
   IconCompass,
-  IconFeather,
   IconLayoutColumns,
+  IconPlus,
   IconRefresh,
   IconSettings,
   IconShield,
@@ -102,11 +104,26 @@ export const HubApp: React.FC<HubAppProps> = ({
     defaultType?: EntityType;
   }>({ open: false });
   const [notebookLmOpen, setNotebookLmOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [isDark, setIsDark] = useState<boolean>(detectDarkMode);
   const [refreshing, setRefreshing] = useState(false);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const switcherRef = useRef<HTMLDivElement | null>(null);
   const lastActionNonceRef = useRef<number>(0);
+  const didAutoOpenCampaignRef = useRef<boolean>(false);
+  const prevSettingsCampaignRef = useRef<string | undefined>(
+    settings.lastActiveCampaignSlug
+  );
+
+  const defaultActiveCampaign = useMemo(
+    () =>
+      resolveDefaultActiveCampaign(
+        index.campaigns,
+        settings.lastActiveCampaignSlug
+      ),
+    [index.campaigns, settings.lastActiveCampaignSlug]
+  );
 
   const route = currentEntry(history);
   const hasBack = canGoBack(history);
@@ -154,6 +171,74 @@ export const HubApp: React.FC<HubAppProps> = ({
     return () => observer.disconnect();
   }, []);
 
+  // Auto-open the active default campaign on initial vault load (0 clicks!)
+  useEffect(() => {
+    if (didAutoOpenCampaignRef.current) return;
+    if (index.indexedAt === 0) return;
+    didAutoOpenCampaignRef.current = true;
+
+    if (
+      defaultActiveCampaign &&
+      route.mode === "hub" &&
+      route.kind === "global" &&
+      route.globalTab === "storefront" &&
+      !route.entityPath
+    ) {
+      setHistory((prev) =>
+        replaceCurrentEntry(prev, {
+          mode: "hub",
+          kind: "campaign",
+          campaignSlug: defaultActiveCampaign.slug,
+          campaignTab: "book",
+        })
+      );
+    }
+  }, [index.indexedAt, defaultActiveCampaign, route]);
+
+  // Keep RPG Vault synced when Active Campaign changes externally (e.g., from Atalhos de Mesa)
+  useEffect(() => {
+    const nextSlug = settings.lastActiveCampaignSlug;
+    if (nextSlug === prevSettingsCampaignRef.current) return;
+    prevSettingsCampaignRef.current = nextSlug;
+    if (!nextSlug) return;
+    const match = index.campaigns.find((c) => c.slug === nextSlug);
+    if (!match) return;
+    if (
+      route.mode === "hub" &&
+      route.kind === "campaign" &&
+      route.campaignSlug !== match.slug
+    ) {
+      navigate({
+        mode: "hub",
+        kind: "campaign",
+        campaignSlug: match.slug,
+        campaignTab: route.campaignTab,
+      });
+    }
+  }, [settings.lastActiveCampaignSlug, index.campaigns, route, navigate]);
+
+  // Close campaign dropdown on outside click or Escape
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const onPointerDown = (evt: MouseEvent): void => {
+      const target = evt.target as Node | null;
+      if (switcherRef.current && target && !switcherRef.current.contains(target)) {
+        setSwitcherOpen(false);
+      }
+    };
+    const onKeyDown = (evt: KeyboardEvent): void => {
+      if (evt.key === "Escape") {
+        setSwitcherOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [switcherOpen]);
+
   // Respond to external Obsidian commands (Create, NotebookLM, 3-Tabs, History)
   useEffect(() => {
     if (!initialAction || initialAction.nonce === lastActionNonceRef.current) {
@@ -169,7 +254,16 @@ export const HubApp: React.FC<HubAppProps> = ({
         setNotebookLmOpen(true);
         break;
       case "open-hub":
-        navigate(INITIAL_HUB_ROUTE);
+        if (defaultActiveCampaign) {
+          navigate({
+            mode: "hub",
+            kind: "campaign",
+            campaignSlug: defaultActiveCampaign.slug,
+            campaignTab: "book",
+          });
+        } else {
+          navigate(INITIAL_HUB_ROUTE);
+        }
         break;
       case "open-notebooks":
         void plugin.activateNotebooksView();
@@ -400,19 +494,6 @@ export const HubApp: React.FC<HubAppProps> = ({
     [index.byName, activeCampaignSlug, pushEntityPath]
   );
 
-  const handleSwitchTopMode = useCallback(
-    (nextMode: HubTopMode) => {
-      if (nextMode === "hub") {
-        navigate(INITIAL_HUB_ROUTE);
-      } else if (nextMode === "notebooks") {
-        void plugin.activateNotebooksView();
-      } else {
-        void plugin.activateChronicleView();
-      }
-    },
-    [navigate, plugin]
-  );
-
   const handleSelectGlobalTab = useCallback(
     (tab: HubGlobalTab) => {
       navigate({ mode: "hub", kind: "global", globalTab: tab });
@@ -577,9 +658,9 @@ export const HubApp: React.FC<HubAppProps> = ({
   return (
     <HubProvider value={contextValue}>
       <div ref={rootRef} className={rootClasses}>
-        {/* Level 1 Global Navigation Bar — Hidden in Immersive Book View! */}
+        {/* Single Unified Slim Hub Navigation Bar — Strictly Isolated to RPG Vault */}
         {!isImmersiveBook && (
-          <header className="rvh-topbar">
+          <header className="rvh-topbar rvh-topbar--unified">
             <div className="rvh-topbar-left">
               <div className="rvh-history-controls">
                 <button
@@ -604,64 +685,237 @@ export const HubApp: React.FC<HubAppProps> = ({
                 </button>
               </div>
 
-              <button
-                type="button"
-                className="rvh-brand"
-                onClick={() => navigate(INITIAL_HUB_ROUTE)}
-              >
-                <span className="rvh-brand-mark">
-                  <IconCompass size={16} />
-                </span>
-                <span className="rvh-brand-text">{t("app.name")}</span>
-              </button>
-
-              {/* 3 Primary Modes: RPG Hub | Cadernos | Crônica */}
+              {/* Isolated Hub Sections: Active Campaign Dropdown | Characters | Supplements */}
               <nav
-                className="rvh-global-nav rvh-mode-nav"
+                className="rvh-topbar-tabs"
                 aria-label={t("app.name")}
               >
-                <button
-                  type="button"
+                <div
+                  ref={switcherRef}
                   className={
-                    route.mode === "hub"
-                      ? "rvh-nav-pill rvh-nav-pill--active"
-                      : "rvh-nav-pill"
+                    switcherOpen
+                      ? "rvh-campaign-switcher rvh-campaign-switcher--open"
+                      : "rvh-campaign-switcher"
                   }
-                  onClick={() => handleSwitchTopMode("hub")}
                 >
-                  <IconCompass size={14} />
-                  <span>{t("nav.modeHub")}</span>
-                </button>
+                  <button
+                    type="button"
+                    className={
+                      route.mode === "hub" &&
+                      !inspectedEntity &&
+                      (route.kind === "campaign" || activeGlobalTab === "storefront")
+                        ? "rvh-topbar-tab rvh-topbar-tab--active rvh-campaign-switcher-trigger"
+                        : "rvh-topbar-tab rvh-campaign-switcher-trigger"
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={switcherOpen}
+                    title={t("switcher.selectCampaign")}
+                    onClick={() => {
+                      const isAwayFromCampaign =
+                        Boolean(inspectedEntity) ||
+                        (route.mode === "hub" &&
+                          route.kind === "global" &&
+                          activeGlobalTab !== "storefront");
+                      if (isAwayFromCampaign && defaultActiveCampaign && !switcherOpen) {
+                        navigate({
+                          mode: "hub",
+                          kind: "campaign",
+                          campaignSlug: defaultActiveCampaign.slug,
+                          campaignTab: "book",
+                        });
+                      } else {
+                        setSwitcherOpen((prev) => !prev);
+                      }
+                    }}
+                  >
+                    {route.kind === "global" && activeGlobalTab === "storefront" ? (
+                      <IconCompass size={14} />
+                    ) : defaultActiveCampaign ? (
+                      <span
+                        className="rvh-switcher-dot"
+                        style={{
+                          backgroundColor:
+                            defaultActiveCampaign.accent || "var(--rvh-accent)",
+                        }}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <IconCompass size={14} />
+                    )}
+                    <span className="rvh-switcher-label">
+                      {route.kind === "global" && activeGlobalTab === "storefront"
+                        ? t("nav.storefront")
+                        : activeCampaign?.title ??
+                          defaultActiveCampaign?.title ??
+                          t("switcher.noCampaign")}
+                    </span>
+                    <span
+                      className="rvh-switcher-caret"
+                      onClick={(evt) => {
+                        evt.stopPropagation();
+                        setSwitcherOpen((prev) => !prev);
+                      }}
+                    >
+                      <IconChevronDown size={13} />
+                    </span>
+                  </button>
+
+                  {switcherOpen && (
+                    <div
+                      className="rvh-campaign-switcher-menu"
+                      role="menu"
+                      aria-label={t("switcher.activeCampaignLabel")}
+                    >
+                      <div className="rvh-switcher-menu-heading">
+                        {t("switcher.activeCampaignLabel")}
+                      </div>
+
+                      {index.campaigns.length > 0 && (
+                        <div className="rvh-switcher-menu-list">
+                          {index.campaigns.map((camp) => {
+                            const isCurrent =
+                              (activeCampaign?.slug ?? defaultActiveCampaign?.slug) ===
+                              camp.slug;
+                            return (
+                              <button
+                                key={camp.path}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={isCurrent}
+                                className={
+                                  isCurrent
+                                    ? "rvh-switcher-item rvh-switcher-item--active"
+                                    : "rvh-switcher-item"
+                                }
+                                onClick={() => {
+                                  setSwitcherOpen(false);
+                                  handleOpenCampaign(camp, "book");
+                                }}
+                              >
+                                <span
+                                  className="rvh-switcher-dot"
+                                  style={{
+                                    backgroundColor:
+                                      camp.accent || "var(--rvh-accent)",
+                                  }}
+                                  aria-hidden="true"
+                                />
+                                <span className="rvh-switcher-item-copy">
+                                  <span className="rvh-switcher-item-title">
+                                    {camp.title}
+                                  </span>
+                                  <span className="rvh-switcher-item-meta">
+                                    {t(`role.${camp.role}`)} · {camp.system}
+                                  </span>
+                                </span>
+                                {isCurrent && (
+                                  <span className="rvh-switcher-item-check">
+                                    <IconCheck size={13} />
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="rvh-switcher-menu-divider" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={
+                          route.kind === "global" &&
+                          activeGlobalTab === "storefront" &&
+                          !inspectedEntity
+                            ? "rvh-switcher-action rvh-switcher-action--active"
+                            : "rvh-switcher-action"
+                        }
+                        onClick={() => {
+                          setSwitcherOpen(false);
+                          handleSelectGlobalTab("storefront");
+                        }}
+                      >
+                        <IconCompass size={14} />
+                        <span>{t("switcher.allCampaigns")}</span>
+                        <span className="rvh-tab-count">
+                          {index.campaigns.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="rvh-switcher-action"
+                        onClick={() => {
+                          setSwitcherOpen(false);
+                          setCreateModalState({
+                            open: true,
+                            defaultType: "campaign",
+                          });
+                        }}
+                      >
+                        <IconPlus size={14} />
+                        <span>{t("switcher.newCampaign")}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="button"
                   className={
-                    route.mode === "notebooks"
-                      ? "rvh-nav-pill rvh-nav-pill--active"
-                      : "rvh-nav-pill"
+                    route.mode === "hub" &&
+                    route.kind === "global" &&
+                    !inspectedEntity &&
+                    activeGlobalTab === "characters"
+                      ? "rvh-topbar-tab rvh-topbar-tab--active"
+                      : "rvh-topbar-tab"
                   }
-                  onClick={() => handleSwitchTopMode("notebooks")}
+                  onClick={() => {
+                    setSwitcherOpen(false);
+                    handleSelectGlobalTab("characters");
+                  }}
                 >
-                  <IconBookOpen size={14} />
-                  <span>{t("nav.modeNotebooks")}</span>
-                  <span className="rvh-nav-badge">
-                    {index.pcs.filter((p) => p.isMine).length +
-                      index.campaigns.length}
-                  </span>
+                  <IconShield size={14} />
+                  <span>{t("nav.characters")}</span>
+                  <span className="rvh-tab-count">{index.pcs.length}</span>
                 </button>
 
-                <button
-                  type="button"
-                  className={
-                    route.mode === "chronicle"
-                      ? "rvh-nav-pill rvh-nav-pill--active"
-                      : "rvh-nav-pill"
-                  }
-                  onClick={() => handleSwitchTopMode("chronicle")}
-                >
-                  <IconFeather size={14} />
-                  <span>{t("nav.modeChronicle")}</span>
-                </button>
+                {showSupplementsTab ? (
+                  <button
+                    type="button"
+                    className={
+                      route.mode === "hub" &&
+                      route.kind === "global" &&
+                      !inspectedEntity &&
+                      activeGlobalTab === "supplements"
+                        ? "rvh-topbar-tab rvh-topbar-tab--active"
+                        : "rvh-topbar-tab"
+                    }
+                    onClick={() => {
+                      setSwitcherOpen(false);
+                      handleSelectGlobalTab("supplements");
+                    }}
+                  >
+                    <IconSkull size={14} />
+                    <span>{t("nav.supplements")}</span>
+                    <span className="rvh-tab-count">{supplementsCount}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="rvh-reveal-zero-pill"
+                    onClick={() => {
+                      setSwitcherOpen(false);
+                      setRevealEmptySupplements(true);
+                      handleSelectGlobalTab("supplements");
+                    }}
+                    title={t("nav.supplements")}
+                  >
+                    +0
+                  </button>
+                )}
               </nav>
             </div>
 
@@ -699,69 +953,6 @@ export const HubApp: React.FC<HubAppProps> = ({
           </header>
         )}
 
-        {/* Secondary Hub Sub-Navigation (Storefront / Characters / Supplements) */}
-        {route.mode === "hub" &&
-          route.kind === "global" &&
-          !inspectedEntity && (
-            <nav className="rvh-hub-subnav" aria-label={t("nav.modeHub")}>
-              <button
-                type="button"
-                className={
-                  activeGlobalTab === "storefront"
-                    ? "rvh-subnav-tab rvh-subnav-tab--active"
-                    : "rvh-subnav-tab"
-                }
-                onClick={() => handleSelectGlobalTab("storefront")}
-              >
-                <IconCompass size={13} />
-                <span>{t("nav.storefront")}</span>
-                <span className="rvh-tab-count">{index.campaigns.length}</span>
-              </button>
-
-              <button
-                type="button"
-                className={
-                  activeGlobalTab === "characters"
-                    ? "rvh-subnav-tab rvh-subnav-tab--active"
-                    : "rvh-subnav-tab"
-                }
-                onClick={() => handleSelectGlobalTab("characters")}
-              >
-                <IconShield size={13} />
-                <span>{t("nav.characters")}</span>
-                <span className="rvh-tab-count">{index.pcs.length}</span>
-              </button>
-
-              {showSupplementsTab ? (
-                <button
-                  type="button"
-                  className={
-                    activeGlobalTab === "supplements"
-                      ? "rvh-subnav-tab rvh-subnav-tab--active"
-                      : "rvh-subnav-tab"
-                  }
-                  onClick={() => handleSelectGlobalTab("supplements")}
-                >
-                  <IconSkull size={13} />
-                  <span>{t("nav.supplements")}</span>
-                  <span className="rvh-tab-count">{supplementsCount}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="rvh-reveal-zero-pill"
-                  onClick={() => {
-                    setRevealEmptySupplements(true);
-                    handleSelectGlobalTab("supplements");
-                  }}
-                  title={t("nav.supplements")}
-                >
-                  +0
-                </button>
-              )}
-            </nav>
-          )}
-
         {/* Main Viewport */}
         <main
           className={
@@ -781,10 +972,6 @@ export const HubApp: React.FC<HubAppProps> = ({
                 route.kind === "book" ? route.sessionPath : undefined
               }
               routeSyncNonce={routeSyncNonce}
-              canGoBack={hasBack}
-              canGoForward={hasForward}
-              onGoBack={handleGoBack}
-              onGoForward={handleGoForward}
               onBackToShelf={() =>
                 navigate(
                   route.mode === "chronicle"
@@ -796,7 +983,6 @@ export const HubApp: React.FC<HubAppProps> = ({
                       }
                 )
               }
-              onSwitchTopMode={handleSwitchTopMode}
               onAnchorChange={(pageAnchor, sessionPath) =>
                 handleBookAnchorChange(
                   route.mode === "chronicle" ? "chronicle" : "notebooks",
@@ -916,16 +1102,6 @@ export const HubApp: React.FC<HubAppProps> = ({
                 setCreateModalState({ open: true, defaultType })
               }
               onOpenNotebookLm={() => setNotebookLmOpen(true)}
-              onOpenInNotebook={(sessionPath) =>
-                handleOpenCampaignInBook("notebooks", activeCampaign.slug, {
-                  sessionPath,
-                })
-              }
-              onOpenInChronicle={(sessionPath) =>
-                handleOpenCampaignInBook("chronicle", activeCampaign.slug, {
-                  sessionPath,
-                })
-              }
               renderBookReader={({
                 campaign: camp,
                 sessions,
@@ -943,16 +1119,6 @@ export const HubApp: React.FC<HubAppProps> = ({
                       kind: "campaign",
                       campaignSlug: camp.slug,
                       campaignTab: "book",
-                      sessionPath,
-                    })
-                  }
-                  onOpenInNotebook={(sessionPath) =>
-                    handleOpenCampaignInBook("notebooks", camp.slug, {
-                      sessionPath,
-                    })
-                  }
-                  onReadInChronicle={(sessionPath) =>
-                    handleOpenCampaignInBook("chronicle", camp.slug, {
                       sessionPath,
                     })
                   }

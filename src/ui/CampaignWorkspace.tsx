@@ -12,7 +12,6 @@ import type {
 import { EntityGrid, type NpcGroupMode } from "./EntityGrid";
 import { useHub } from "./HubContext";
 import {
-  IconArrowLeft,
   IconBookOpen,
   IconCards,
   IconCrown,
@@ -46,7 +45,7 @@ interface CampaignWorkspaceProps {
   activeTab: CampaignTab;
   initialSessionPath?: string;
   onChangeTab: (tab: CampaignTab) => void;
-  onBackToStorefront: () => void;
+  onBackToStorefront?: () => void;
   onOpenCreate: (defaultType?: EntityType) => void;
   onOpenNotebookLm: () => void;
   onOpenInNotebook?: (sessionPath?: string) => void;
@@ -75,7 +74,6 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
   activeTab,
   initialSessionPath,
   onChangeTab,
-  onBackToStorefront,
   onOpenCreate,
   onOpenNotebookLm,
   onOpenInNotebook,
@@ -308,15 +306,6 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
         <div className="rvh-campaign-accent-line" />
         <div className="rvh-campaign-header-top">
           <div className="rvh-breadcrumb-group">
-            <button
-              type="button"
-              className="rvh-back-link"
-              onClick={onBackToStorefront}
-            >
-              <IconArrowLeft size={14} />
-              <span>{t("nav.storefront")}</span>
-            </button>
-            <span className="rvh-breadcrumb-sep">›</span>
             <h1 className="rvh-campaign-title">{campaign.title}</h1>
             <span className={`rvh-role-badge rvh-role-badge--${campaign.role}`}>
               {campaign.role === "gm" ? (

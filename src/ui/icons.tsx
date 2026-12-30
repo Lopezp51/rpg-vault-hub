@@ -182,6 +182,12 @@ export const IconChevronRight: React.FC<IconProps> = ({ size = 16, className }) 
   </svg>
 );
 
+export const IconChevronDown: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
 export const IconGrid: React.FC<IconProps> = ({ size = 16, className }) => (
   <svg {...baseProps(size, className)}>
     <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -411,6 +417,21 @@ export const IconBookClosed: React.FC<IconProps> = ({ size = 16, className }) =>
     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
     <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
     <path d="M8 7h8" />
+  </svg>
+);
+
+export const IconBookMarked: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+    <polyline points="10 2 10 10 13 7 16 10 16 2" />
+  </svg>
+);
+
+export const IconPipette: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="m2 22 1-1h3l9-9" />
+    <path d="M3 21v-3l9-9" />
+    <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z" />
   </svg>
 );
 
