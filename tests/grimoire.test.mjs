@@ -2,24 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { collectUniqueBacklinkConnections } from "../src/data/backlinks.ts";
 import {
+  buildCharacterChronicleBook,
   buildCharacterGrimoireBook,
   buildGrimoireBook,
   buildGrimoireSpreads,
+  computeCharacterChronicleStats,
   computeChronicleStats,
   COVER_COLOR_PRESETS,
   DEFAULT_GRIMOIRE_CONFIG,
   deriveCharacterGrimoireFallback,
+  extractCharacterPrologueFromBody,
   hasInlineSpoilers,
   normalizeGrimoireConfig,
   paginateMarkdownIntoPages,
   resolveAnchoredSpreadIndex,
   resolveCampaignGrimoireConfig,
+  resolveCharacterChronicleGrimoireConfig,
   resolveCharacterGrimoireConfig,
   SECTION_TAB_COLORS,
   serializeGrimoireConfig,
   transformInlineSpoilers,
 } from "../src/data/grimoire.ts";
-import { parseEntityFromNote } from "../src/data/schema.ts";
+import {
+  classifyCharacterBookChapter,
+  parseEntityFromNote,
+  parseEntityType,
+  sortCharacterBookChapters,
+} from "../src/data/schema.ts";
 
 function makeCampaign(overrides = {}) {
   return {
@@ -988,6 +997,200 @@ test("buildCharacterGrimoireBook builds Cover, TOC, Dossier/Backstory, Satellite
     for (const entry of group.entries) {
       const target = book.pages.find((p) => p.id === entry.pageId);
       assert.ok(target);
+      assert.equal(target.pageNumber, entry.pageNumber);
+    }
+  }
+});
+
+test("Character Chronicle Books: schema classification, independent chronicle_grimoire cover, and hybrid book generation", () => {
+  // 1. Solo chapter files inside PCs/<Char>/Capitulos/ or Contos/ must NOT become campaign sessions
+  assert.equal(
+    parseEntityType(
+      { type: "chapter", title: "O Despertar" },
+      "01 - O Despertar",
+      "Campanhas/Strahd/PCs/Cassandra/Capitulos"
+    ),
+    null
+  );
+  assert.equal(
+    parseEntityType(
+      { book: true },
+      "Carta para Barovia",
+      "Campanhas/Strahd/PCs/Cassandra"
+    ),
+    null
+  );
+  // Campaign-level chapters folder still parses as campaign session
+  assert.equal(
+    parseEntityType(
+      {},
+      "Capitulo 01",
+      "Campanhas/Strahd/Capitulos"
+    ),
+    "session"
+  );
+
+  // 2. classifyCharacterBookChapter & sortCharacterBookChapters
+  const chTale = classifyCharacterBookChapter({
+    path: "Campanhas/Strahd/PCs/Cassandra/Contos/02 - A Flor de Fogo.md",
+    fileName: "02 - A Flor de Fogo",
+    folder: "Campanhas/Strahd/PCs/Cassandra/Contos",
+    pcFolder: "Campanhas/Strahd/PCs/Cassandra",
+    frontmatter: { date: "2026-03-14" },
+    body: "# A Flor de Fogo\n\nCassandra observou a Crossandra brilhar sob a neblina densa de Barovia.",
+    mtime: 20,
+  });
+  const chPrologue = classifyCharacterBookChapter({
+    path: "Campanhas/Strahd/PCs/Cassandra/Prologo.md",
+    fileName: "Prologo",
+    folder: "Campanhas/Strahd/PCs/Cassandra",
+    pcFolder: "Campanhas/Strahd/PCs/Cassandra",
+    frontmatter: { title: "Cinzas Antes do Amanhecer", date: "2026-01-05" },
+    body: "Ela acordou sem memoria do proprio nome, segurando apenas um escudo rachado e uma petala rubra.",
+    mtime: 10,
+  });
+  assert.ok(chTale && chTale.kind === "tale" && chTale.order === 2);
+  assert.equal(chTale.title, "A Flor de Fogo");
+  assert.ok(chPrologue && chPrologue.kind === "prologue");
+  assert.equal(chPrologue.title, "Cinzas Antes do Amanhecer");
+
+  const sortedChapters = sortCharacterBookChapters([chTale, chPrologue]);
+  assert.equal(sortedChapters[0].kind, "prologue");
+  assert.equal(sortedChapters[1].kind, "tale");
+
+  // 3. Independent chronicle_grimoire cover inherits emblem (crossandra) without copying diary coverImage
+  const parsedPc = parseEntityFromNote({
+    path: "Campanhas/Strahd/PCs/Cassandra/Cassandra.md",
+    fileName: "Cassandra",
+    folder: "Campanhas/Strahd/PCs/Cassandra",
+    mtime: 30,
+    frontmatter: {
+      type: "pc",
+      title: "Cassandra",
+      campaign: "Curse of Strahd — Era de Ouro",
+      class: "Paladin",
+      level: 7,
+      is_mine: true,
+      grimoire: {
+        coverColor: "#4d1c12",
+        cornerStyle: "silver",
+        claspStyle: "none",
+        emblem: "crossandra",
+        paperStyle: "aged",
+        coverImage: "assets/_capas/personagens/cassandra-capa.jpg",
+      },
+    },
+    body: "# Cassandra\n\n## Prólogo\n\nUma paladina renascida caminha pelas brumas carregando a promessa de redencao.",
+  });
+
+  assert.ok(parsedPc && parsedPc.type === "pc");
+  assert.deepEqual(parsedPc.extraFrontmatterKeys, []);
+
+  const inheritedChronicleCfg = resolveCharacterChronicleGrimoireConfig(parsedPc);
+  assert.equal(inheritedChronicleCfg.emblem, "crossandra");
+  assert.equal(inheritedChronicleCfg.coverColor, "#4d1c12");
+  assert.equal(inheritedChronicleCfg.coverImage, undefined);
+
+  const inlinePrologue = extractCharacterPrologueFromBody(parsedPc.rawBody);
+  assert.ok(inlinePrologue && inlinePrologue.title === "Prólogo");
+
+  // Explicit chronicle_grimoire overrides independently from grimoire
+  const pcWithOwnBookCover = parseEntityFromNote({
+    path: "Campanhas/Strahd/PCs/Cassandra/Cassandra.md",
+    fileName: "Cassandra",
+    folder: "Campanhas/Strahd/PCs/Cassandra",
+    mtime: 31,
+    frontmatter: {
+      type: "pc",
+      title: "Cassandra",
+      is_mine: true,
+      grimoire: { coverColor: "#4d1c12", emblem: "crossandra" },
+      chronicle_grimoire: {
+        coverColor: "#5c1d24",
+        cornerStyle: "gold",
+        claspStyle: "ribbon",
+        emblem: "crossandra",
+        paperStyle: "nocturne",
+      },
+    },
+    body: "# Cassandra",
+  });
+  assert.ok(pcWithOwnBookCover && pcWithOwnBookCover.type === "pc");
+  assert.equal(
+    resolveCharacterChronicleGrimoireConfig(pcWithOwnBookCover).paperStyle,
+    "nocturne"
+  );
+  assert.equal(
+    resolveCharacterGrimoireConfig(pcWithOwnBookCover).paperStyle,
+    "aged"
+  );
+
+  // 4. Hybrid book binds solo chapters + campaign `## Sessão Completa` chapters
+  const pcWithChapters = {
+    ...parsedPc,
+    bookChapters: sortedChapters,
+  };
+  const campaign = makeCampaign({
+    title: "Curse of Strahd — Era de Ouro",
+    slug: "curse-of-strahd-era-de-ouro",
+  });
+  const session = makeSession(
+    1,
+    "Brumas de Barovia",
+    [
+      "# Brumas de Barovia",
+      "",
+      "## Resumo da Sessão",
+      "Resumo rapido de mesa.",
+      "",
+      "## Sessão Completa",
+      "As portas de ferro rangeram enquanto Cassandra erguia seu escudo contra o vento gelado de Barovia.",
+    ].join("\n"),
+    { date: "2026-04-02" }
+  );
+
+  const stats = computeCharacterChronicleStats(pcWithChapters, [session], false);
+  assert.equal(stats.soloCount, 2);
+  assert.equal(stats.campaignChapterCount, 1);
+  assert.equal(stats.chapterCount, 3);
+  assert.ok(stats.totalWords > 20);
+
+  const book = buildCharacterChronicleBook(pcWithChapters, {
+    campaign,
+    campaignSessions: [session],
+    chapterBodies: {
+      [chPrologue.path]:
+        "Ela acordou sem memoria do proprio nome, segurando apenas um escudo rachado e uma petala rubra.",
+      [chTale.path]:
+        "# A Flor de Fogo\n\nCassandra observou a Crossandra brilhar sob a neblina densa de Barovia.",
+    },
+    gmViewEnabled: false,
+  });
+
+  assert.equal(book.mode, "chronicle");
+  assert.equal(book.ownerKind, "character");
+  assert.equal(book.totalChapters, 3);
+  assert.deepEqual(
+    book.tocGroups.map((g) => g.section),
+    ["tales", "sessions"]
+  );
+  // Standalone prologue suppresses duplicate inline prologue
+  const prologuePages = book.pages.filter((p) => p.chapterKind === "prologue");
+  assert.equal(prologuePages.length, 1);
+  assert.equal(prologuePages[0].title, "Cinzas Antes do Amanhecer");
+  assert.equal(prologuePages[0].chapterDate, "2026-01-05");
+
+  const sessionChapter = book.pages.find((p) => p.chapterKind === "session");
+  assert.ok(sessionChapter);
+  assert.equal(sessionChapter.title, "Brumas de Barovia");
+  assert.equal(sessionChapter.chapterDate, "2026-04-02");
+  assert.equal((sessionChapter.markdown ?? "").includes("Resumo rapido"), false);
+
+  // Every TOC entry maps to the exact printed page number
+  for (const group of book.tocGroups) {
+    for (const entry of group.entries) {
+      const target = book.pages.find((p) => p.id === entry.pageId);
+      assert.ok(target, `Missing page for TOC entry ${entry.title}`);
       assert.equal(target.pageNumber, entry.pageNumber);
     }
   }

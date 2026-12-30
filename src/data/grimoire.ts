@@ -85,7 +85,7 @@ export const GRIMOIRE_EMBLEM_GROUPS: readonly GrimoireEmblemGroup[] = [
   },
   {
     id: "relics",
-    emblems: ["kanohi-hau", "owl", "dragon", "skull", "feather"],
+    emblems: ["kanohi-hau", "crossandra", "owl", "dragon", "skull", "feather"],
   },
   {
     id: "tabletop",
@@ -378,6 +378,39 @@ export function resolveCharacterGrimoireConfig(
     pc.grimoire,
     deriveCharacterGrimoireFallback(pc)
   );
+}
+
+/**
+ * Derives an independent literary binding for a character's Chronicle Book.
+ * Inherits the character's emblem, leather hue, and paper style from `grimoire`
+ * without copying the Diary's `coverImage`, so both books can have distinct covers.
+ */
+export function resolveCharacterChronicleGrimoireConfig(
+  pc: Pick<
+    PcRecord,
+    | "path"
+    | "title"
+    | "className"
+    | "factions"
+    | "isMine"
+    | "grimoire"
+    | "chronicleGrimoire"
+  >
+): GrimoireConfig {
+  const baseFallback = deriveCharacterGrimoireFallback(pc);
+  const inheritedFallback: Partial<GrimoireConfig> = {
+    ...baseFallback,
+    ...(pc.grimoire
+      ? {
+          coverColor: pc.grimoire.coverColor,
+          cornerStyle: pc.grimoire.cornerStyle,
+          claspStyle: pc.grimoire.claspStyle,
+          emblem: pc.grimoire.emblem,
+          paperStyle: pc.grimoire.paperStyle,
+        }
+      : {}),
+  };
+  return normalizeGrimoireConfig(pc.chronicleGrimoire, inheritedFallback);
 }
 
 /**
@@ -755,6 +788,7 @@ export type GrimoireSectionId =
   | "cover"
   | "toc"
   | "dossier"
+  | "tales"
   | "quotes"
   | "reminders"
   | "notes"
@@ -775,6 +809,8 @@ export type GrimoirePageKind =
   | "entity-lore"
   | "satellite-page";
 
+export type ChronicleChapterKind = "prologue" | "tale" | "chapter" | "session";
+
 export interface GrimoireTocEntry {
   id: string;
   section: Exclude<GrimoireSectionId, "cover" | "toc">;
@@ -784,6 +820,7 @@ export interface GrimoireTocEntry {
   pageId: string;
   entityPath: string;
   chapterNumber?: number;
+  chapterKind?: ChronicleChapterKind;
   wordCount?: number;
   readingMinutes?: number;
   isSpoiler?: boolean;
@@ -811,6 +848,9 @@ export interface GrimoirePage {
   satelliteKind?: "quotes" | "reminders" | "notes";
   sessionNumber?: number;
   chapterNumber?: number;
+  chapterKind?: ChronicleChapterKind;
+  chapterDate?: string;
+  chapterSubtitle?: string;
   isChapterOpener?: boolean;
   hasFullChronicle?: boolean;
   wordCount?: number;
@@ -870,6 +910,14 @@ export interface BuildCharacterGrimoireOptions {
   maxCharsPerPage?: number;
 }
 
+export interface BuildCharacterChronicleOptions {
+  campaign?: CampaignRecord;
+  campaignSessions?: SessionRecord[];
+  chapterBodies?: Record<string, string>;
+  gmViewEnabled?: boolean;
+  maxCharsPerPage?: number;
+}
+
 export interface BuildGrimoireBookInput {
   sessions: SessionRecord[];
   npcs: NpcRecord[];
@@ -893,6 +941,7 @@ export const SECTION_TAB_COLORS: Record<GrimoireSectionId, string> = {
   cover: "#6b3a1e",
   toc: "#6f4e2e",
   dossier: "#4a3b69",
+  tales: "#7a2e3e",
   quotes: "#7a3b4e",
   reminders: "#2b5954",
   notes: "#5c4a32",
@@ -1013,6 +1062,91 @@ function selectChapterBookmarkIndices(total: number, maxTabs = 9): number[] {
     indices.add(Math.round(i * step));
   }
   return Array.from(indices).sort((a, b) => a - b);
+}
+
+const INLINE_PROLOGUE_HEADING_RE =
+  /^##\s+(?:pr[oó]logo|prologue|origem|origin|backstory|hist[oó]ria(?:\s*&\s*conceito)?|biografia|conto(?:\s+inicial)?)\s*$/i;
+
+/**
+ * Extracts an optional Prologue / Origin literary section directly from a PC's
+ * main Markdown note (e.g. `## Prólogo`, `## Origem`, `## Backstory`, `## História`).
+ * Requires at least 8 words so empty template stubs never create blank chapters.
+ */
+export function extractCharacterPrologueFromBody(
+  rawBody: string
+): { title: string; markdown: string } | null {
+  if (!rawBody || !rawBody.trim()) return null;
+  const lines = rawBody.replace(/\r\n/g, "\n").split("\n");
+  let startIdx = -1;
+  let headingTitle = "";
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (INLINE_PROLOGUE_HEADING_RE.test(trimmed)) {
+      startIdx = i + 1;
+      headingTitle = trimmed.replace(/^##\s+/, "").trim();
+      break;
+    }
+  }
+  if (startIdx < 0) return null;
+
+  const collected: string[] = [];
+  for (let i = startIdx; i < lines.length; i += 1) {
+    if (/^##\s+/.test(lines[i].trim())) break;
+    collected.push(lines[i]);
+  }
+  const markdown = collected.join("\n").trim();
+  if (countMarkdownWords(markdown) < 8) return null;
+  return { title: headingTitle, markdown };
+}
+
+/**
+ * Computes combined literary statistics for a Character's Book:
+ * solo Origin/Prologue/Tales chapters + linked campaign Chronicle chapters.
+ */
+export function computeCharacterChronicleStats(
+  pc: Pick<PcRecord, "rawBody" | "bookChapters">,
+  campaignSessions: SessionRecord[],
+  gmViewEnabled = false
+): {
+  soloCount: number;
+  campaignChapterCount: number;
+  chapterCount: number;
+  totalWords: number;
+  readingMinutes: number;
+} {
+  let soloCount = 0;
+  let soloWords = 0;
+  let hasStandalonePrologue = false;
+
+  for (const ch of pc.bookChapters ?? []) {
+    if (!gmViewEnabled && ch.gmOnly && !ch.spoiler) continue;
+    if (ch.kind === "prologue") hasStandalonePrologue = true;
+    soloCount += 1;
+    soloWords += Math.max(0, ch.wordCount || 0);
+  }
+
+  if (!hasStandalonePrologue) {
+    const inlinePrologue = extractCharacterPrologueFromBody(pc.rawBody);
+    if (inlinePrologue) {
+      const visible = filterGmSecrets(inlinePrologue.markdown, !gmViewEnabled);
+      const words = countMarkdownWords(visible);
+      if (words > 0) {
+        soloCount += 1;
+        soloWords += words;
+      }
+    }
+  }
+
+  const campaignStats = computeChronicleStats(campaignSessions, gmViewEnabled);
+  const totalWords = soloWords + campaignStats.totalWords;
+  return {
+    soloCount,
+    campaignChapterCount: campaignStats.chapterCount,
+    chapterCount: soloCount + campaignStats.chapterCount,
+    totalWords,
+    readingMinutes: estimateReadingMinutes(totalWords),
+  };
 }
 
 /**
@@ -1161,6 +1295,8 @@ export function buildGrimoireBook(
           entity: session,
           sessionNumber: session.number,
           chapterNumber: chapterNum,
+          chapterKind: "session",
+          chapterDate: session.date,
           isChapterOpener: idx === 0,
           hasFullChronicle: true,
           wordCount: words,
@@ -1189,6 +1325,7 @@ export function buildGrimoireBook(
         pageId: firstPageId,
         entityPath: session.path,
         chapterNumber: chapterNum,
+        chapterKind: "session",
         wordCount: words,
         readingMinutes,
         isSpoiler: Boolean(session.spoiler),
@@ -1989,6 +2126,449 @@ export function buildCharacterGrimoireBook(
 
   return {
     mode: "notebook",
+    ownerKind: "character",
+    campaign,
+    character: pc,
+    config,
+    pages,
+    tocGroups,
+    tabs,
+    totalContentPages: contentPages.length,
+    totalChapters,
+    totalWords,
+    totalReadingMinutes: estimateReadingMinutes(totalWords),
+    entityPathToPageId,
+    entityNameToPageId,
+  };
+}
+
+/**
+ * Builds a Character's Literary Chronicle Book (Hybrid Format):
+ * Cover (independent `chronicle_grimoire` config) -> 2-page Table of Chapters ->
+ * Optional Prologue & Solo Tales/Chapters -> Campaign Chronicle Chapters (`## Sessão Completa`).
+ */
+export function buildCharacterChronicleBook(
+  pc: PcRecord,
+  options: BuildCharacterChronicleOptions = {}
+): GrimoireBook {
+  const campaign = options.campaign;
+  const gmViewEnabled =
+    options.gmViewEnabled ?? (campaign ? campaign.role === "gm" : false);
+  const hideSecrets = !gmViewEnabled;
+  const maxCharsPerPage = options.maxCharsPerPage ?? 1560;
+  const chapterBodies = options.chapterBodies ?? {};
+  const config = resolveCharacterChronicleGrimoireConfig(pc);
+
+  const contentPages: GrimoirePage[] = [];
+  const tocGroups: GrimoireTocSectionGroup[] = [];
+  const entityPathToPageId: Record<string, string> = {};
+  const entityNameToPageId: Record<string, string> = {};
+
+  let nextPageNumber = 1;
+  let totalWords = 0;
+  let totalChapters = 0;
+
+  const bookmarkRecords: {
+    label: string;
+    section: "tales" | "sessions";
+    firstPageId: string;
+    entityPath: string;
+    chapterNumber?: number;
+  }[] = [];
+
+  const registerLookup = (
+    path: string,
+    title: string,
+    fileName: string,
+    pageId: string
+  ): void => {
+    if (!entityPathToPageId[path]) {
+      entityPathToPageId[path] = pageId;
+    }
+    const normTitle = normalizeLookupName(title);
+    const normFile = normalizeLookupName(fileName);
+    if (normTitle && !entityNameToPageId[normTitle]) {
+      entityNameToPageId[normTitle] = pageId;
+    }
+    if (normFile && !entityNameToPageId[normFile]) {
+      entityNameToPageId[normFile] = pageId;
+    }
+  };
+
+  // 1. Solo Prologue & Tales / Solo Chapters
+  const taleEntries: GrimoireTocEntry[] = [];
+  const visibleSoloChapters = (pc.bookChapters ?? []).filter(
+    (ch) => gmViewEnabled || Boolean(ch.spoiler) || !ch.gmOnly
+  );
+  const hasStandalonePrologue = visibleSoloChapters.some(
+    (ch) => ch.kind === "prologue"
+  );
+
+  // Optional inline Prologue from PC's main note (only when no standalone prologue file exists)
+  if (!hasStandalonePrologue) {
+    const inlinePrologue = extractCharacterPrologueFromBody(pc.rawBody);
+    if (inlinePrologue) {
+      const pageHasGmSecret = hasGmSecrets(inlinePrologue.markdown);
+      const secretBlocks = pageHasGmSecret
+        ? extractGmSecretBlocks(inlinePrologue.markdown)
+        : "";
+      const visibleMd = filterGmSecrets(inlinePrologue.markdown, hideSecrets);
+      if (visibleMd.trim()) {
+        totalChapters += 1;
+        const words = countMarkdownWords(visibleMd);
+        const readingMinutes = estimateReadingMinutes(words);
+        totalWords += words;
+
+        const chunks = paginateMarkdownIntoPages(visibleMd, maxCharsPerPage);
+        const safeChunks = chunks.length > 0 ? chunks : [visibleMd];
+        const firstPageNumber = nextPageNumber;
+        const firstPageId = `chapter:${pc.path}#prologue:0`;
+
+        safeChunks.forEach((chunk, idx) => {
+          contentPages.push({
+            id: `chapter:${pc.path}#prologue:${idx}`,
+            kind: "chronicle-chapter",
+            section: "tales",
+            pageNumber: nextPageNumber,
+            title: inlinePrologue.title,
+            runningHeader: inlinePrologue.title.toUpperCase(),
+            entityPath: pc.path,
+            entityType: "pc",
+            entity: pc,
+            chapterKind: "prologue",
+            isChapterOpener: idx === 0,
+            hasFullChronicle: true,
+            wordCount: words,
+            readingMinutes,
+            partIndex: idx,
+            partTotal: safeChunks.length,
+            markdown: chunk,
+            isSpoiler: Boolean(pc.spoiler),
+            isGmOnly: pc.gmOnly,
+            hasHiddenGmSecrets:
+              hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1,
+            hiddenGmSecretsMarkdown:
+              hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1
+                ? secretBlocks
+                : undefined,
+          });
+          nextPageNumber += 1;
+        });
+
+        taleEntries.push({
+          id: `toc:${firstPageId}`,
+          section: "tales",
+          title: inlinePrologue.title,
+          pageNumber: firstPageNumber,
+          pageId: firstPageId,
+          entityPath: pc.path,
+          chapterKind: "prologue",
+          wordCount: words,
+          readingMinutes,
+          isSpoiler: Boolean(pc.spoiler),
+          isGmOnly: pc.gmOnly,
+        });
+
+        bookmarkRecords.push({
+          label: "Pról.",
+          section: "tales",
+          firstPageId,
+          entityPath: pc.path,
+        });
+      }
+    }
+  }
+
+  let taleCounter = 0;
+  for (const ch of visibleSoloChapters) {
+    const rawBody = chapterBodies[ch.path];
+    if (!rawBody || !rawBody.trim()) continue;
+
+    const pageHasGmSecret = hasGmSecrets(rawBody);
+    const secretBlocks = pageHasGmSecret ? extractGmSecretBlocks(rawBody) : "";
+    const visibleMd = stripLeadingTitleHeading(
+      filterGmSecrets(rawBody, hideSecrets),
+      ch.title
+    );
+    if (!visibleMd) continue;
+
+    totalChapters += 1;
+    let displayNum: number | undefined;
+    if (ch.kind !== "prologue") {
+      taleCounter += 1;
+      displayNum =
+        ch.order !== undefined && ch.order > 0 ? ch.order : taleCounter;
+    }
+
+    const words = countMarkdownWords(visibleMd);
+    const readingMinutes = estimateReadingMinutes(words);
+    totalWords += words;
+
+    const chunks = paginateMarkdownIntoPages(visibleMd, maxCharsPerPage);
+    const safeChunks = chunks.length > 0 ? chunks : [visibleMd];
+    const firstPageNumber = nextPageNumber;
+    const firstPageId = `chapter:${ch.path}:0`;
+    registerLookup(ch.path, ch.title, ch.fileName, firstPageId);
+
+    const numLabel =
+      displayNum !== undefined ? String(displayNum).padStart(2, "0") : "";
+    const runningHeader = numLabel
+      ? `${numLabel} · ${ch.title.toUpperCase()}`
+      : ch.title.toUpperCase();
+
+    safeChunks.forEach((chunk, idx) => {
+      contentPages.push({
+        id: `chapter:${ch.path}:${idx}`,
+        kind: "chronicle-chapter",
+        section: "tales",
+        pageNumber: nextPageNumber,
+        title: ch.title,
+        runningHeader,
+        entityPath: ch.path,
+        chapterNumber: displayNum,
+        chapterKind: ch.kind,
+        chapterDate: ch.date,
+        chapterSubtitle: ch.subtitle || ch.act,
+        isChapterOpener: idx === 0,
+        hasFullChronicle: true,
+        wordCount: words,
+        readingMinutes,
+        partIndex: idx,
+        partTotal: safeChunks.length,
+        markdown: chunk,
+        isSpoiler: Boolean(ch.spoiler),
+        isGmOnly: Boolean(ch.gmOnly),
+        hasHiddenGmSecrets:
+          hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1,
+        hiddenGmSecretsMarkdown:
+          hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1
+            ? secretBlocks
+            : undefined,
+      });
+      nextPageNumber += 1;
+    });
+
+    taleEntries.push({
+      id: `toc:${firstPageId}`,
+      section: "tales",
+      title: ch.title,
+      subtitle: ch.date || ch.subtitle || ch.act,
+      pageNumber: firstPageNumber,
+      pageId: firstPageId,
+      entityPath: ch.path,
+      chapterNumber: displayNum,
+      chapterKind: ch.kind,
+      wordCount: words,
+      readingMinutes,
+      isSpoiler: Boolean(ch.spoiler),
+      isGmOnly: Boolean(ch.gmOnly),
+    });
+
+    bookmarkRecords.push({
+      label:
+        ch.kind === "prologue"
+          ? "Pról."
+          : `${ch.kind === "tale" ? "Conto" : "Cap."} ${numLabel}`,
+      section: "tales",
+      firstPageId,
+      entityPath: ch.path,
+      chapterNumber: displayNum,
+    });
+  }
+
+  if (taleEntries.length > 0) {
+    tocGroups.push({ section: "tales", entries: taleEntries });
+  }
+
+  // 2. Campaign Chronicle Chapters (`## Sessão Completa`)
+  const sortedSessions = [...(options.campaignSessions ?? [])]
+    .filter((s) => gmViewEnabled || Boolean(s.spoiler) || !s.gmOnly)
+    .sort((a, b) => a.number - b.number || a.title.localeCompare(b.title));
+
+  const sessionEntries: GrimoireTocEntry[] = [];
+  let campaignChapterCounter = 0;
+
+  for (const session of sortedSessions) {
+    const parsedLayers = parseSessionLayers(session.rawBody);
+    const chronicleRaw = getSessionChronicleMarkdown(parsedLayers);
+    if (!chronicleRaw) continue;
+
+    const pageHasGmSecret = hasGmSecrets(chronicleRaw);
+    const secretBlocks = pageHasGmSecret
+      ? extractGmSecretBlocks(chronicleRaw)
+      : "";
+    const visibleMd = stripLeadingTitleHeading(
+      filterGmSecrets(chronicleRaw, hideSecrets),
+      session.title
+    );
+    if (!visibleMd) continue;
+
+    totalChapters += 1;
+    campaignChapterCounter += 1;
+    const chapterNum =
+      session.number > 0 ? session.number : campaignChapterCounter;
+    const numLabel = String(chapterNum).padStart(2, "0");
+    const words = countMarkdownWords(visibleMd);
+    const readingMinutes = estimateReadingMinutes(words);
+    totalWords += words;
+
+    const chunks = paginateMarkdownIntoPages(visibleMd, maxCharsPerPage);
+    const safeChunks = chunks.length > 0 ? chunks : [visibleMd];
+
+    const firstPageNumber = nextPageNumber;
+    const firstPageId = `chapter:${session.path}:0`;
+    registerLookup(session.path, session.title, session.fileName, firstPageId);
+
+    const runningHeader = `${numLabel} · ${session.title.toUpperCase()}`;
+
+    safeChunks.forEach((chunk, idx) => {
+      contentPages.push({
+        id: `chapter:${session.path}:${idx}`,
+        kind: "chronicle-chapter",
+        section: "sessions",
+        pageNumber: nextPageNumber,
+        title: session.title,
+        runningHeader,
+        entityPath: session.path,
+        entityType: "session",
+        entity: session,
+        sessionNumber: session.number,
+        chapterNumber: chapterNum,
+        chapterKind: "session",
+        chapterDate: session.date,
+        isChapterOpener: idx === 0,
+        hasFullChronicle: true,
+        wordCount: words,
+        readingMinutes,
+        partIndex: idx,
+        partTotal: safeChunks.length,
+        markdown: chunk,
+        isSpoiler: Boolean(session.spoiler),
+        isGmOnly: session.gmOnly,
+        hasHiddenGmSecrets:
+          hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1,
+        hiddenGmSecretsMarkdown:
+          hideSecrets && pageHasGmSecret && idx === safeChunks.length - 1
+            ? secretBlocks
+            : undefined,
+      });
+      nextPageNumber += 1;
+    });
+
+    sessionEntries.push({
+      id: `toc:${firstPageId}`,
+      section: "sessions",
+      title: session.title,
+      subtitle: session.date || session.act,
+      pageNumber: firstPageNumber,
+      pageId: firstPageId,
+      entityPath: session.path,
+      chapterNumber: chapterNum,
+      chapterKind: "session",
+      wordCount: words,
+      readingMinutes,
+      isSpoiler: Boolean(session.spoiler),
+      isGmOnly: session.gmOnly,
+    });
+
+    bookmarkRecords.push({
+      label: `Cap. ${numLabel}`,
+      section: "sessions",
+      firstPageId,
+      entityPath: session.path,
+      chapterNumber: chapterNum,
+    });
+  }
+
+  if (sessionEntries.length > 0) {
+    tocGroups.push({ section: "sessions", entries: sessionEntries });
+  }
+
+  // Cover + 2-page TOC
+  const coverPage: GrimoirePage = {
+    id: "grimoire:cover",
+    kind: "cover",
+    section: "cover",
+    pageNumber: 0,
+    title: pc.title,
+  };
+
+  const [tocLeftGroups, tocRightGroups] =
+    tocGroups.length === 1
+      ? splitTocEntriesIntoTwoColumns(tocGroups[0])
+      : tocGroups.length > 1
+      ? splitTocIntoTwoColumns(tocGroups)
+      : [[], []];
+
+  const tocPageLeft: GrimoirePage = {
+    id: "grimoire:toc:0",
+    kind: "toc",
+    section: "toc",
+    pageNumber: 0,
+    romanNumeral: toRoman(1),
+    title: pc.title,
+    tocGroups: tocLeftGroups,
+    tocColumnIndex: 0,
+  };
+
+  const tocPageRight: GrimoirePage = {
+    id: "grimoire:toc:1",
+    kind: "toc",
+    section: "toc",
+    pageNumber: 0,
+    romanNumeral: toRoman(2),
+    title: pc.title,
+    tocGroups: tocRightGroups,
+    tocColumnIndex: 1,
+  };
+
+  const pages: GrimoirePage[] = [
+    coverPage,
+    tocPageLeft,
+    tocPageRight,
+    ...contentPages,
+  ];
+
+  const tabs: GrimoireTabDescriptor[] = [
+    {
+      id: "cover",
+      section: "cover",
+      count: 1,
+      firstPageId: coverPage.id,
+      color: config.coverColor,
+    },
+    {
+      id: "toc",
+      section: "toc",
+      count: taleEntries.length + sessionEntries.length,
+      firstPageId: tocPageLeft.id,
+      color: SECTION_TAB_COLORS.toc,
+    },
+  ];
+
+  const bookmarkIndices = selectChapterBookmarkIndices(
+    bookmarkRecords.length,
+    9
+  );
+  bookmarkIndices.forEach((recIdx, colorIdx) => {
+    const rec = bookmarkRecords[recIdx];
+    tabs.push({
+      id: `chapter:${rec.firstPageId}`,
+      section: rec.section,
+      count: 1,
+      firstPageId: rec.firstPageId,
+      color:
+        CHRONICLE_CHAPTER_TAB_COLORS[
+          colorIdx % CHRONICLE_CHAPTER_TAB_COLORS.length
+        ],
+      label: rec.label,
+      chapterNumber: rec.chapterNumber,
+      entityPath: rec.entityPath,
+    });
+  });
+
+  return {
+    mode: "chronicle",
     ownerKind: "character",
     campaign,
     character: pc,

@@ -1,7 +1,9 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  computeCharacterChronicleStats,
   computeChronicleStats,
   resolveCampaignGrimoireConfig,
+  resolveCharacterChronicleGrimoireConfig,
   resolveCharacterGrimoireConfig,
 } from "../data/grimoire";
 import { slugify } from "../data/schema";
@@ -38,7 +40,9 @@ interface BookShelfViewProps {
 
 export const BookShelfView: React.FC<BookShelfViewProps> = ({
   mode,
+  initialShelfTab,
   defaultTarget,
+  onShelfTabChange,
   onSelectCampaign,
   onSelectCharacter,
   onCustomizeCampaign,
@@ -52,30 +56,60 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
   const { index, t, resolveImageSrc } = useHub();
 
   const isChronicle = mode === "chronicle";
-  const activeTab: NotebookShelfTab = isChronicle ? "campaigns" : "characters";
+  const [chronicleTab, setChronicleTab] = useState<NotebookShelfTab>(
+    () =>
+      initialShelfTab ?? (defaultTarget?.pcPath ? "characters" : "campaigns")
+  );
+
+  useEffect(() => {
+    if (isChronicle && initialShelfTab) {
+      setChronicleTab(initialShelfTab);
+    }
+  }, [isChronicle, initialShelfTab]);
+
+  const activeTab: NotebookShelfTab = isChronicle ? chronicleTab : "characters";
+
+  const handleChangeChronicleTab = (next: NotebookShelfTab): void => {
+    setChronicleTab(next);
+    onShelfTabChange?.(next);
+  };
 
   const characterItems = useMemo(() => {
+    const pinnedPcPath = defaultTarget?.pcPath;
     const myPcs = index.pcs
       .filter((pc) => pc.isMine)
-      .sort((a, b) => a.title.localeCompare(b.title));
+      .sort((a, b) => {
+        const aPin = pinnedPcPath && a.path === pinnedPcPath ? 1 : 0;
+        const bPin = pinnedPcPath && b.path === pinnedPcPath ? 1 : 0;
+        if (aPin !== bPin) return bPin - aPin;
+        return a.title.localeCompare(b.title);
+      });
 
     return myPcs.map((pc) => {
-      const config = resolveCharacterGrimoireConfig(pc);
+      const config = isChronicle
+        ? resolveCharacterChronicleGrimoireConfig(pc)
+        : resolveCharacterGrimoireConfig(pc);
       const coverImageUrl = resolveImageSrc(config.coverImage, pc.path);
       const linkedCampaign = index.campaigns.find(
         (c) => c.slug === pc.campaignSlug
       );
       const gmEnabled = linkedCampaign?.role === "gm";
-      const sessionsCount = linkedCampaign
+      const campaignSessions = linkedCampaign
         ? index.sessions.filter(
             (s) =>
               s.campaignSlug === linkedCampaign.slug &&
               (gmEnabled || !s.gmOnly)
-          ).length
-        : 0;
+          )
+        : [];
+      const sessionsCount = campaignSessions.length;
       const satelliteCount = pc.satelliteNotes.filter(
         (n) => n.kind !== "excalidraw"
       ).length;
+      const chronicleStats = computeCharacterChronicleStats(
+        pc,
+        campaignSessions,
+        gmEnabled
+      );
 
       return {
         pc,
@@ -84,12 +118,22 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
         linkedCampaign,
         sessionsCount,
         satelliteCount,
+        chronicleStats,
       };
     });
-  }, [index, resolveImageSrc]);
+  }, [index, isChronicle, resolveImageSrc, defaultTarget?.pcPath]);
 
   const campaignItems = useMemo(() => {
-    return index.campaigns.map((campaign) => {
+    const pinnedSlug = !defaultTarget?.pcPath
+      ? defaultTarget?.campaignSlug
+      : undefined;
+    const sortedCampaigns = [...index.campaigns].sort((a, b) => {
+      const aPin = pinnedSlug && a.slug === pinnedSlug ? 1 : 0;
+      const bPin = pinnedSlug && b.slug === pinnedSlug ? 1 : 0;
+      if (aPin !== bPin) return bPin - aPin;
+      return 0;
+    });
+    return sortedCampaigns.map((campaign) => {
       const config = resolveCampaignGrimoireConfig(campaign);
       const coverImageUrl = resolveImageSrc(config.coverImage, campaign.path);
       const gmEnabled = campaign.role === "gm";
@@ -114,7 +158,7 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
         chronicleStats,
       };
     });
-  }, [index, resolveImageSrc]);
+  }, [index, resolveImageSrc, defaultTarget?.pcPath, defaultTarget?.campaignSlug]);
 
   const handleCampaignKeyDown = (
     evt: React.KeyboardEvent<HTMLElement>,
@@ -137,13 +181,17 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
   };
 
   const headerTitle = isChronicle
-    ? t("shelf.chronicle.title")
+    ? activeTab === "characters"
+      ? t("shelf.chronicle.charactersTitle")
+      : t("shelf.chronicle.title")
     : activeTab === "characters"
     ? t("shelf.characters.title")
     : t("shelf.notebooks.title");
 
   const headerSubtitle = isChronicle
-    ? t("shelf.chronicle.subtitle")
+    ? activeTab === "characters"
+      ? t("shelf.chronicle.charactersSubtitle")
+      : t("shelf.chronicle.subtitle")
     : activeTab === "characters"
     ? t("shelf.characters.subtitle")
     : t("shelf.notebooks.subtitle");
@@ -175,22 +223,73 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
         </div>
 
         <div className="rvh-shelf-header-actions">
+          {isChronicle && (
+            <div
+              className="rvh-segmented rvh-shelf-tabs"
+              role="tablist"
+              aria-label={t("nav.modeChronicle")}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "campaigns"}
+                className={
+                  activeTab === "campaigns"
+                    ? "rvh-seg-btn rvh-seg-btn--active"
+                    : "rvh-seg-btn"
+                }
+                onClick={() => handleChangeChronicleTab("campaigns")}
+              >
+                <IconFeather size={13} />
+                <span>{t("shelf.chronicle.tabCampaigns")}</span>
+                <span className="rvh-tab-count">{campaignItems.length}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "characters"}
+                className={
+                  activeTab === "characters"
+                    ? "rvh-seg-btn rvh-seg-btn--active"
+                    : "rvh-seg-btn"
+                }
+                onClick={() => handleChangeChronicleTab("characters")}
+              >
+                <IconShield size={13} />
+                <span>{t("shelf.chronicle.tabCharacters")}</span>
+                <span className="rvh-tab-count">{characterItems.length}</span>
+              </button>
+            </div>
+          )}
+
           {utilityActions && (
             <div className="rvh-shelf-utility-actions">{utilityActions}</div>
           )}
         </div>
       </header>
 
-      {/* ================= CHARACTER JOURNALS SHELF ================= */}
-      {!isChronicle && activeTab === "characters" ? (
+      {/* ================= CHARACTER JOURNALS / CHARACTER BOOKS SHELF ================= */}
+      {activeTab === "characters" ? (
         characterItems.length === 0 ? (
           <div className="rvh-shelf-empty">
             <div className="rvh-empty-hero-card">
               <div className="rvh-empty-emblem">
-                <IconShield size={28} />
+                {isChronicle ? (
+                  <IconFeather size={28} />
+                ) : (
+                  <IconShield size={28} />
+                )}
               </div>
-              <h2>{t("shelf.characters.emptyTitle")}</h2>
-              <p>{t("shelf.characters.emptyBody")}</p>
+              <h2>
+                {isChronicle
+                  ? t("shelf.chronicle.charactersEmptyTitle")
+                  : t("shelf.characters.emptyTitle")}
+              </h2>
+              <p>
+                {isChronicle
+                  ? t("shelf.chronicle.charactersEmptyBody")
+                  : t("shelf.characters.emptyBody")}
+              </p>
               <div className="rvh-empty-actions">
                 {onCreateCharacter && (
                   <button
@@ -215,6 +314,7 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                 linkedCampaign,
                 sessionsCount,
                 satelliteCount,
+                chronicleStats,
               } = item;
 
               const titleId = `rvh-shelf-char-${slugify(pc.title)}-${idx}`;
@@ -230,7 +330,9 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
               const eyebrow =
                 linkedCampaign?.title ||
                 pc.campaign ||
-                t("shelf.characters.journalBadge");
+                (isChronicle
+                  ? t("shelf.chronicle.characterBadge")
+                  : t("shelf.characters.journalBadge"));
 
               const notesTotal = satelliteCount + 1;
               const notesLabel =
@@ -242,11 +344,48 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   ? t("shelf.count.sessionSingular", { count: sessionsCount })
                   : t("shelf.count.sessionPlural", { count: sessionsCount });
 
-              const footer = (
+              const chronicleCoverSubtitle =
+                chronicleStats.soloCount > 0 &&
+                chronicleStats.campaignChapterCount > 0
+                  ? `${
+                      chronicleStats.soloCount === 1
+                        ? t("shelf.chronicle.talesCountSingular")
+                        : t("shelf.chronicle.talesCount", {
+                            count: chronicleStats.soloCount,
+                          })
+                    } · ${
+                      chronicleStats.campaignChapterCount === 1
+                        ? t("shelf.chronicle.coverSubtitleSingular")
+                        : t("shelf.chronicle.coverSubtitle", {
+                            chapters: chronicleStats.campaignChapterCount,
+                          })
+                    }`
+                  : chronicleStats.chapterCount === 1
+                  ? t("shelf.chronicle.coverSubtitleSingular")
+                  : chronicleStats.chapterCount > 1
+                  ? t("shelf.chronicle.coverSubtitle", {
+                      chapters: chronicleStats.chapterCount,
+                    })
+                  : classSubtitle || pc.player;
+
+              const footer = isChronicle ? (
+                chronicleStats.chapterCount > 0 ? (
+                  <span>
+                    {t("shelf.chronicle.words", {
+                      words: chronicleStats.totalWords,
+                    })}{" "}
+                    · ~{chronicleStats.readingMinutes} min
+                  </span>
+                ) : (
+                  <span>{t("shelf.chronicle.noChaptersBadge")}</span>
+                )
+              ) : (
                 <span>
                   {notesLabel} · {sessionsLabel}
                 </span>
               );
+
+              const isPinnedChar = defaultTarget?.pcPath === pc.path;
 
               return (
                 <article
@@ -256,6 +395,8 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   className={[
                     "rvh-shelf-book-card",
                     "rvh-shelf-book-card--character",
+                    isChronicle ? "rvh-shelf-book-card--chronicle" : "",
+                    isPinnedChar ? "rvh-shelf-book-card--pinned" : "",
                     `rvh-cover-corners--${config.cornerStyle}`,
                   ]
                     .filter(Boolean)
@@ -318,22 +459,44 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                       variant="shelf"
                       config={config}
                       coverImageUrl={coverImageUrl}
+                      isChronicle={isChronicle}
                       eyebrow={eyebrow}
                       title={pc.title}
                       titleId={titleId}
-                      subtitle={classSubtitle || pc.player}
+                      subtitle={
+                        isChronicle
+                          ? chronicleCoverSubtitle
+                          : classSubtitle || pc.player
+                      }
                       footer={footer}
                     />
                   </div>
 
-                  <div className="rvh-shelf-plinth rvh-shelf-plinth--minimal">
-                    <div className="rvh-shelf-plinth-title">{pc.title}</div>
-                    {(linkedCampaign?.title || pc.campaign) && (
-                      <div className="rvh-shelf-plinth-sub">
-                        {linkedCampaign?.title || pc.campaign}
+                  {isChronicle ? (
+                    <div className="rvh-shelf-plinth">
+                      <div className="rvh-shelf-plinth-title">{pc.title}</div>
+                      <div className="rvh-shelf-plinth-meta">
+                        <span className="rvh-shelf-plinth-role">
+                          {linkedCampaign?.title ||
+                            pc.campaign ||
+                            classSubtitle ||
+                            t("shelf.chronicle.characterBadge")}
+                        </span>
+                        <span className="rvh-shelf-plinth-cta">
+                          {t("shelf.chronicle.characterOpenCta")} →
+                        </span>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="rvh-shelf-plinth rvh-shelf-plinth--minimal">
+                      <div className="rvh-shelf-plinth-title">{pc.title}</div>
+                      {(linkedCampaign?.title || pc.campaign) && (
+                        <div className="rvh-shelf-plinth-sub">
+                          {linkedCampaign?.title || pc.campaign}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}
@@ -421,6 +584,10 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
             const hideCoverText =
               Boolean(coverImageUrl) && config.coverImageShowText === false;
 
+            const isPinnedCamp =
+              !defaultTarget?.pcPath &&
+              defaultTarget?.campaignSlug === campaign.slug;
+
             return (
               <article
                 key={campaign.path}
@@ -431,8 +598,11 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
                   isChronicle
                     ? "rvh-shelf-book-card--chronicle"
                     : "rvh-shelf-book-card--notebook",
+                  isPinnedCamp ? "rvh-shelf-book-card--pinned" : "",
                   `rvh-cover-corners--${config.cornerStyle}`,
-                ].join(" ")}
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 data-corners={config.cornerStyle}
                 style={
                   {

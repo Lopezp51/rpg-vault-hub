@@ -2,6 +2,10 @@ import React, { useEffect } from "react";
 import { IconChevronLeft, IconChevronRight, IconClose } from "./icons";
 import { useHub } from "./HubContext";
 
+function isVideoMediaUrl(src: string): boolean {
+  return /\.(?:mp4|webm)(?:[?#]|$)/i.test(src);
+}
+
 interface LightboxProps {
   images: string[];
   activeIndex: number;
@@ -83,11 +87,24 @@ export const Lightbox: React.FC<LightboxProps> = ({
               <IconChevronLeft size={22} />
             </button>
           )}
-          <img
-            src={currentSrc}
-            alt={title || ""}
-            className="rvh-lightbox-img"
-          />
+          {isVideoMediaUrl(currentSrc) ? (
+            <video
+              key={currentSrc}
+              src={currentSrc}
+              className="rvh-lightbox-img"
+              autoPlay
+              loop
+              muted
+              playsInline
+              controls
+            />
+          ) : (
+            <img
+              src={currentSrc}
+              alt={title || ""}
+              className="rvh-lightbox-img"
+            />
+          )}
           {total > 1 && (
             <button
               type="button"
@@ -113,7 +130,11 @@ export const Lightbox: React.FC<LightboxProps> = ({
                 }
                 onClick={() => onChangeIndex(idx)}
               >
-                <img src={src} alt="" />
+                {isVideoMediaUrl(src) ? (
+                  <video src={src} muted playsInline />
+                ) : (
+                  <img src={src} alt="" />
+                )}
               </button>
             ))}
           </div>

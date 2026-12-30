@@ -98,7 +98,11 @@ interface BookShelfTabAppProps {
   settings: HubSettings;
   obsidianLocale: string;
   initialState?: BookViewTarget;
-  pendingTarget?: { target: BookViewTarget; nonce: number };
+  pendingTarget?: {
+    target: BookViewTarget;
+    nonce: number;
+    fromRestore?: boolean;
+  };
   pendingNav?: { dir: "back" | "forward"; nonce: number };
   onRoutePersist: (state: BookViewTarget) => void;
 }
@@ -118,7 +122,7 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
   const isChronicle = mode === "chronicle";
 
   const [history, setHistory] = useState<NavigationHistory<BookTabRoute>>(() => {
-    if (initialState?.pcPath && !isChronicle) {
+    if (initialState?.pcPath) {
       return createHistory<BookTabRoute>({
         kind: "book",
         pcPath: initialState.pcPath,
@@ -220,18 +224,29 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
         campaignSlug: pc.campaignSlug || undefined,
       });
       const isCurrentlyDefault = defaultBookTarget?.pcPath === pc.path;
-      void plugin.saveSettings({
-        pinnedNotebookTarget: isCurrentlyDefault ? "shelf" : targetKey,
-      });
+      if (isChronicle) {
+        void plugin.saveSettings({
+          pinnedChronicleTarget: isCurrentlyDefault ? "shelf" : targetKey,
+          pinnedChronicleSlug: undefined,
+        });
+      } else {
+        void plugin.saveSettings({
+          pinnedNotebookTarget: isCurrentlyDefault ? "shelf" : targetKey,
+        });
+      }
     },
-    [defaultBookTarget, plugin]
+    [isChronicle, defaultBookTarget, plugin]
   );
 
   const handleTogglePinCampaign = useCallback(
     (camp: CampaignRecord) => {
       if (isChronicle) {
-        const isCurrentlyDefault = defaultBookTarget?.campaignSlug === camp.slug;
+        const isCurrentlyDefault =
+          !defaultBookTarget?.pcPath &&
+          defaultBookTarget?.campaignSlug === camp.slug;
+        const targetKey = formatNotebookPinKey({ campaignSlug: camp.slug });
         void plugin.saveSettings({
+          pinnedChronicleTarget: isCurrentlyDefault ? "shelf" : targetKey,
           pinnedChronicleSlug: isCurrentlyDefault ? "shelf" : camp.slug,
         });
       } else {
@@ -270,7 +285,8 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
 
     const { campaignSlug, pcPath, sessionPath, pageAnchor } =
       pendingTarget.target;
-    if (pcPath && !isChronicle) {
+    const shouldPersistActiveCampaign = !pendingTarget.fromRestore;
+    if (pcPath) {
       navigate(
         {
           kind: "book",
@@ -281,6 +297,9 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
         },
         { syncBook: true }
       );
+      if (shouldPersistActiveCampaign && campaignSlug) {
+        void plugin.saveSettings({ lastActiveCampaignSlug: campaignSlug });
+      }
       return;
     }
     if (campaignSlug) {
@@ -293,7 +312,9 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
         },
         { syncBook: true }
       );
-      void plugin.saveSettings({ lastActiveCampaignSlug: campaignSlug });
+      if (shouldPersistActiveCampaign) {
+        void plugin.saveSettings({ lastActiveCampaignSlug: campaignSlug });
+      }
     }
   }, [pendingTarget, isChronicle, navigate, plugin]);
 
@@ -411,9 +432,9 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
   );
 
   const activeCharacter: PcRecord | undefined = useMemo(() => {
-    if (route.kind !== "book" || !route.pcPath || isChronicle) return undefined;
+    if (route.kind !== "book" || !route.pcPath) return undefined;
     return index.pcs.find((p) => p.path === route.pcPath);
-  }, [route, index.pcs, isChronicle]);
+  }, [route, index.pcs]);
 
   const activeCampaign: CampaignRecord | undefined = useMemo(() => {
     if (route.kind !== "book") return undefined;
@@ -540,7 +561,7 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
 
   const isCurrentBookPinned = useMemo(() => {
     if (!defaultBookTarget) return false;
-    if (activeCharacter && !isChronicle) {
+    if (activeCharacter) {
       return defaultBookTarget.pcPath === activeCharacter.path;
     }
     if (activeCampaign) {
@@ -550,10 +571,10 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
       );
     }
     return false;
-  }, [defaultBookTarget, activeCharacter, activeCampaign, isChronicle]);
+  }, [defaultBookTarget, activeCharacter, activeCampaign]);
 
   const handleToggleCurrentBookPin = useCallback(() => {
-    if (activeCharacter && !isChronicle) {
+    if (activeCharacter) {
       handleTogglePinCharacter(activeCharacter);
     } else if (activeCampaign) {
       handleTogglePinCampaign(activeCampaign);
@@ -561,7 +582,6 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
   }, [
     activeCharacter,
     activeCampaign,
-    isChronicle,
     handleTogglePinCharacter,
     handleTogglePinCampaign,
   ]);
@@ -637,6 +657,11 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                   },
                   { syncBook: true }
                 );
+                if (pc.campaignSlug) {
+                  void plugin.saveSettings({
+                    lastActiveCampaignSlug: pc.campaignSlug,
+                  });
+                }
               }}
               onCustomizeCampaign={(camp) => {
                 navigate(
@@ -659,6 +684,11 @@ const BookShelfTabApp: React.FC<BookShelfTabAppProps> = ({
                   },
                   { syncBook: true }
                 );
+                if (pc.campaignSlug) {
+                  void plugin.saveSettings({
+                    lastActiveCampaignSlug: pc.campaignSlug,
+                  });
+                }
               }}
               onCreateCampaign={() => plugin.openCreateEntityModal("campaign")}
               onCreateCharacter={() => plugin.openCreateEntityModal("pc")}
@@ -711,7 +741,9 @@ abstract class BaseBookTabView extends ItemView {
   private unsubscribe: (() => void) | null = null;
   private seq = 0;
   private persistedState: BookViewTarget = {};
-  private pendingTarget: { target: BookViewTarget; nonce: number } | undefined;
+  private pendingTarget:
+    | { target: BookViewTarget; nonce: number; fromRestore?: boolean }
+    | undefined;
   private pendingNav: { dir: "back" | "forward"; nonce: number } | undefined;
 
   constructor(leaf: WorkspaceLeaf, host: HubViewHost) {
@@ -757,6 +789,7 @@ abstract class BaseBookTabView extends ItemView {
         this.pendingTarget = {
           target: this.persistedState,
           nonce: this.seq,
+          fromRestore: true,
         };
       }
       this.renderApp();
@@ -768,7 +801,7 @@ abstract class BaseBookTabView extends ItemView {
     if (!target || (!target.campaignSlug && !target.pcPath)) return;
     this.persistedState = { ...target };
     this.seq += 1;
-    this.pendingTarget = { target, nonce: this.seq };
+    this.pendingTarget = { target, nonce: this.seq, fromRestore: false };
     this.renderApp();
   }
 

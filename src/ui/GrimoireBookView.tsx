@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TFile } from "obsidian";
 import { collectUniqueBacklinkConnections } from "../data/backlinks";
 import { rgbToHex } from "../data/colorExtract";
+import { formatDisplayDate } from "../i18n/index";
 import {
+  buildCharacterChronicleBook,
   buildCharacterGrimoireBook,
   buildGrimoireBook,
   buildGrimoireSpreads,
   resolveAnchoredSpreadIndex,
   resolveCampaignGrimoireConfig,
+  resolveCharacterChronicleGrimoireConfig,
   resolveCharacterGrimoireConfig,
   type GrimoirePage,
   type GrimoireSectionId,
@@ -52,6 +55,7 @@ import {
   IconPalette,
   IconPin,
   IconPipette,
+  IconShield,
   IconUnlock,
   NpcStatusIcon,
 } from "./icons";
@@ -109,18 +113,21 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   onOpenInChronicle,
   onOpenEntityInNotebook,
 }) => {
-  const { app, index, settings, t, openNote, updateSettings, resolveImageSrc } =
+  const { app, plugin, index, settings, lang, t, openNote, updateSettings, resolveImageSrc } =
     useHub();
 
   const isCharacterBook = Boolean(character);
-  const isChronicle = mode === "chronicle" && !isCharacterBook;
+  const isChronicle = mode === "chronicle";
+  const isCharacterChronicle = isChronicle && isCharacterBook;
   const ownerKind: "character" | "campaign" = isCharacterBook
     ? "character"
     : "campaign";
   const ownerPath = character ? character.path : campaign?.path ?? "";
   const ownerTitle = character ? character.title : campaign?.title ?? "";
   const ownerSlug = character
-    ? slugify(character.title)
+    ? isCharacterChronicle
+      ? `${slugify(character.title)}-livro`
+      : slugify(character.title)
     : campaign?.slug ?? "grimoire";
   const ownerKey = character
     ? `pc:${character.path}`
@@ -128,10 +135,14 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   const fontScale = settings.grimoireFontScale ?? 1;
 
   const resolveCurrentConfig = useCallback((): GrimoireConfig => {
-    if (character) return resolveCharacterGrimoireConfig(character);
+    if (character) {
+      return isChronicle
+        ? resolveCharacterChronicleGrimoireConfig(character)
+        : resolveCharacterGrimoireConfig(character);
+    }
     if (campaign) return resolveCampaignGrimoireConfig(campaign);
     return resolveCampaignGrimoireConfig({ slug: "grimoire", role: "player" });
-  }, [character, campaign]);
+  }, [character, campaign, isChronicle]);
 
   // All hooks MUST be called unconditionally before any return
   const [localConfig, setLocalConfig] = useState<GrimoireConfig>(() =>
@@ -140,6 +151,9 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   const [satelliteBodies, setSatelliteBodies] = useState<
     Record<string, string>
   >({});
+  const [chapterBodies, setChapterBodies] = useState<Record<string, string>>(
+    {}
+  );
   const [customizerOpen, setCustomizerOpen] = useState(
     () => routePageAnchor === "grimoire:customizer"
   );
@@ -250,7 +264,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
 
   // Load character satellite note contents asynchronously when viewing a Character Journal
   useEffect(() => {
-    if (!character || character.satelliteNotes.length === 0) {
+    if (!character || isChronicle || character.satelliteNotes.length === 0) {
       setSatelliteBodies({});
       return;
     }
@@ -277,7 +291,42 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [app, character]);
+  }, [app, character, isChronicle]);
+
+  // Load character solo literary chapter contents asynchronously when viewing a Character Chronicle Book
+  useEffect(() => {
+    if (
+      !character ||
+      !isChronicle ||
+      !character.bookChapters ||
+      character.bookChapters.length === 0
+    ) {
+      setChapterBodies({});
+      return;
+    }
+    let cancelled = false;
+    const loadChapters = async (): Promise<void> => {
+      const bodies: Record<string, string> = {};
+      for (const ch of character.bookChapters) {
+        const abstract = app.vault.getAbstractFileByPath(ch.path);
+        if (abstract && "extension" in abstract) {
+          try {
+            const raw = await app.vault.cachedRead(abstract as TFile);
+            bodies[ch.path] = stripYamlFrontmatter(raw);
+          } catch {
+            // Skip unreadable chapter note
+          }
+        }
+      }
+      if (!cancelled) {
+        setChapterBodies(bodies);
+      }
+    };
+    void loadChapters();
+    return () => {
+      cancelled = true;
+    };
+  }, [app, character, isChronicle]);
 
   // Clean up timers on unmount
   useEffect(() => {
@@ -385,8 +434,13 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
   );
 
   const effectiveCharacter = useMemo<PcRecord | undefined>(
-    () => (character ? { ...character, grimoire: localConfig } : undefined),
-    [character, localConfig]
+    () =>
+      character
+        ? isChronicle
+          ? { ...character, chronicleGrimoire: localConfig }
+          : { ...character, grimoire: localConfig }
+        : undefined,
+    [character, isChronicle, localConfig]
   );
 
   const bookLayerMode: SessionLayerMode =
@@ -408,6 +462,15 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       760,
       Math.round(baseChars / Math.pow(fontScale, 1.15))
     );
+    if (effectiveCharacter && isChronicle) {
+      return buildCharacterChronicleBook(effectiveCharacter, {
+        campaign: effectiveCampaign,
+        campaignSessions: campaignEntities.sessions,
+        chapterBodies,
+        gmViewEnabled,
+        maxCharsPerPage: scaledMaxChars,
+      });
+    }
     if (effectiveCharacter) {
       return buildCharacterGrimoireBook(effectiveCharacter, {
         campaign: effectiveCampaign,
@@ -461,6 +524,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     effectiveCampaign,
     campaignEntities,
     satelliteBodies,
+    chapterBodies,
     mode,
     gmViewEnabled,
     bookLayerMode,
@@ -628,7 +692,13 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       setSavingConfig(true);
       setSavedJustNow(false);
       try {
-        await updateEntityFrontmatter(app, ownerPath, { grimoire: next });
+        await updateEntityFrontmatter(
+          app,
+          ownerPath,
+          isCharacterChronicle
+            ? { chronicle_grimoire: next }
+            : { grimoire: next }
+        );
         setSavedJustNow(true);
         if (savedTimerRef.current !== null) {
           window.clearTimeout(savedTimerRef.current);
@@ -642,7 +712,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
         setSavingConfig(false);
       }
     },
-    [app, ownerPath]
+    [app, ownerPath, isCharacterChronicle]
   );
 
   const commitAnchorToHistory = useCallback(
@@ -915,6 +985,9 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     if (isChronicle && tab.entityPath) {
       return tab.entityPath === activeChapterEntityPath;
     }
+    if (isChronicle && tab.section === "tales") {
+      return activeTabSection === "tales";
+    }
     return tab.section === activeTabSection || tab.id === activeTabSection;
   };
 
@@ -995,7 +1068,17 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     const groups = page.tocGroups ?? [];
     const isLeftToc = (page.tocColumnIndex ?? 0) === 0;
     const firstCampaignSessionPath = campaignEntities.sessions[0]?.path;
-    const tocEyebrow = isCharacterBook
+    const tocEyebrow = isCharacterChronicle
+      ? [
+          character?.className,
+          character?.level !== undefined
+            ? t("party.levelShort", { level: character.level })
+            : undefined,
+          campaign?.title || character?.campaign,
+        ]
+          .filter(Boolean)
+          .join(" · ") || t("chronicle.toc.subtitleCharacter")
+      : isCharacterBook
       ? [
           character?.className,
           character?.level !== undefined
@@ -1031,7 +1114,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             </h2>
             <div className="rvh-grimoire-ornament-rule" aria-hidden="true">
               <span />
-              {isChronicle ? (
+              {isChronicle && !isCharacterBook ? (
                 <IconFeather size={13} />
               ) : (
                 <GrimoireEmblemIcon emblem={localConfig.emblem} size={13} />
@@ -1048,6 +1131,8 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                       words: book.totalWords,
                       minutes: book.totalReadingMinutes,
                     })
+                  : isCharacterChronicle
+                  ? t("chronicle.toc.subtitleCharacter")
                   : t("chronicle.toc.subtitle")
                 : isCharacterBook
                 ? t("grimoire.toc.subtitleCharacter")
@@ -1062,11 +1147,28 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
               isChronicle ? (
                 <div className="rvh-chronicle-empty-state">
                   <div className="rvh-chronicle-empty-emblem">
-                    <IconFeather size={26} />
+                    {isCharacterBook ? (
+                      <GrimoireEmblemIcon emblem={localConfig.emblem} size={26} />
+                    ) : (
+                      <IconFeather size={26} />
+                    )}
                   </div>
                   <h3>{t("chronicle.toc.emptyTitle")}</h3>
-                  <p>{t("chronicle.toc.emptyBody")}</p>
-                  {firstCampaignSessionPath && (
+                  <p>
+                    {isCharacterChronicle
+                      ? t("chronicle.toc.emptyBodyCharacter")
+                      : t("chronicle.toc.emptyBody")}
+                  </p>
+                  {isCharacterChronicle && character ? (
+                    <button
+                      type="button"
+                      className="rvh-grimoire-reveal-btn"
+                      onClick={() => void openNote(character.path)}
+                    >
+                      <IconExternalLink size={13} />
+                      <span>{t("chronicle.toc.openCharacterCta")}</span>
+                    </button>
+                  ) : firstCampaignSessionPath ? (
                     <button
                       type="button"
                       className="rvh-grimoire-reveal-btn"
@@ -1075,7 +1177,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                       <IconExternalLink size={13} />
                       <span>{t("chronicle.toc.openSessionCta")}</span>
                     </button>
-                  )}
+                  ) : null}
                 </div>
               ) : (
                 <p className="rvh-grimoire-muted-note">
@@ -1084,7 +1186,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
               )
             ) : (
               <div className="rvh-grimoire-blank-colophon">
-                {isChronicle ? (
+                {isChronicle && !isCharacterBook ? (
                   <IconFeather size={28} />
                 ) : (
                   <GrimoireEmblemIcon emblem={localConfig.emblem} size={28} />
@@ -1097,73 +1199,99 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
               </div>
             )
           ) : (
-            groups.map((group) => (
-              <section key={group.section} className="rvh-grimoire-toc-section">
-                {!isChronicle && (
-                  <h3 className="rvh-grimoire-toc-sec-heading">
-                    {t(`grimoire.tab.${group.section}`)}
-                  </h3>
-                )}
-                <ul className="rvh-grimoire-toc-list">
-                  {group.entries.map((entry) => {
-                    const isVeiled =
-                      !gmViewEnabled && (entry.isSpoiler || entry.isGmOnly);
-                    const chapterNumLabel = entry.chapterNumber
-                      ? String(entry.chapterNumber).padStart(2, "0")
-                      : undefined;
-                    return (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          className={
-                            isChronicle
-                              ? "rvh-grimoire-toc-row rvh-grimoire-toc-row--chapter"
-                              : "rvh-grimoire-toc-row"
-                          }
-                          onClick={() => handleJumpToPageId(entry.pageId)}
-                        >
-                          <span className="rvh-grimoire-toc-entry-title">
-                            {isVeiled && (
-                              <span
-                                className="rvh-grimoire-toc-lock"
-                                title={t("grimoire.spoiler.badge")}
-                              >
-                                <IconLock size={11} />
-                              </span>
-                            )}
-                            {isChronicle && chapterNumLabel ? (
-                              <span className="rvh-chronicle-toc-label">
-                                <span className="rvh-chronicle-toc-chap">
-                                  {t("chronicle.toc.chapterPrefix", {
-                                    num: chapterNumLabel,
-                                  })}
+            groups.map((group) => {
+              const showSectionHeading =
+                !isChronicle ||
+                (isCharacterChronicle &&
+                  (book.tocGroups.length > 1 || group.section === "tales"));
+              const sectionHeadingLabel = isCharacterChronicle
+                ? group.section === "tales"
+                  ? t("chronicle.toc.sectionTales")
+                  : t("chronicle.toc.sectionCampaign")
+                : t(`grimoire.tab.${group.section}`);
+              return (
+                <section key={group.section} className="rvh-grimoire-toc-section">
+                  {showSectionHeading && (
+                    <h3 className="rvh-grimoire-toc-sec-heading">
+                      {sectionHeadingLabel}
+                    </h3>
+                  )}
+                  <ul className="rvh-grimoire-toc-list">
+                    {group.entries.map((entry) => {
+                      const isVeiled =
+                        !gmViewEnabled && (entry.isSpoiler || entry.isGmOnly);
+                      const chapterNumLabel = entry.chapterNumber
+                        ? String(entry.chapterNumber).padStart(2, "0")
+                        : undefined;
+                      const isRedundantPrologueTitle =
+                        entry.chapterKind === "prologue" &&
+                        /^(pr[oó]logo|prologue)\b/i.test(entry.title.trim());
+                      const chroniclePrefix =
+                        entry.chapterKind === "prologue"
+                          ? isRedundantPrologueTitle
+                            ? undefined
+                            : t("chronicle.toc.prologuePrefix")
+                          : entry.chapterKind === "tale" && chapterNumLabel
+                          ? t("chronicle.toc.talePrefix", {
+                              num: chapterNumLabel,
+                            })
+                          : chapterNumLabel
+                          ? t("chronicle.toc.chapterPrefix", {
+                              num: chapterNumLabel,
+                            })
+                          : undefined;
+                      return (
+                        <li key={entry.id}>
+                          <button
+                            type="button"
+                            className={
+                              isChronicle
+                                ? "rvh-grimoire-toc-row rvh-grimoire-toc-row--chapter"
+                                : "rvh-grimoire-toc-row"
+                            }
+                            onClick={() => handleJumpToPageId(entry.pageId)}
+                          >
+                            <span className="rvh-grimoire-toc-entry-title">
+                              {isVeiled && (
+                                <span
+                                  className="rvh-grimoire-toc-lock"
+                                  title={t("grimoire.spoiler.badge")}
+                                >
+                                  <IconLock size={11} />
                                 </span>
-                                <span className="rvh-chronicle-toc-sep">—</span>
+                              )}
+                              {isChronicle && chroniclePrefix ? (
+                                <span className="rvh-chronicle-toc-label">
+                                  <span className="rvh-chronicle-toc-chap">
+                                    {chroniclePrefix}
+                                  </span>
+                                  <span className="rvh-chronicle-toc-sep">—</span>
+                                  <span>{entry.title}</span>
+                                </span>
+                              ) : (
                                 <span>{entry.title}</span>
-                              </span>
-                            ) : (
-                              <span>{entry.title}</span>
-                            )}
-                          </span>
-                          <span
-                            className="rvh-grimoire-toc-dots"
-                            aria-hidden="true"
-                          />
-                          {isChronicle && entry.readingMinutes ? (
-                            <span className="rvh-chronicle-toc-meta">
-                              ~{entry.readingMinutes}m
+                              )}
                             </span>
-                          ) : null}
-                          <span className="rvh-grimoire-toc-pagenum">
-                            {entry.pageNumber}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))
+                            <span
+                              className="rvh-grimoire-toc-dots"
+                              aria-hidden="true"
+                            />
+                            {isChronicle && entry.readingMinutes ? (
+                              <span className="rvh-chronicle-toc-meta">
+                                ~{entry.readingMinutes}m
+                              </span>
+                            ) : null}
+                            <span className="rvh-grimoire-toc-pagenum">
+                              {entry.pageNumber}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })
           )}
         </div>
 
@@ -1451,12 +1579,24 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       page.partIndex < page.partTotal - 1;
     const gmSecretRevealed = Boolean(revealedGmBlocks[page.id]);
     const chapNum = String(page.chapterNumber ?? 1).padStart(2, "0");
+    const chapterEyebrow =
+      page.chapterKind === "prologue"
+        ? t("chronicle.chapter.prologueEyebrow")
+        : page.chapterKind === "tale"
+        ? page.chapterNumber
+          ? t("chronicle.chapter.taleEyebrow", { num: chapNum })
+          : t("chronicle.chapter.prologueEyebrow")
+        : t("chronicle.chapter.eyebrow", { num: chapNum });
+    const rawChapterDate = page.chapterDate ?? session?.date;
+    const formattedDate = rawChapterDate
+      ? formatDisplayDate(rawChapterDate, lang)
+      : "";
 
     // Literary book running headers: Left page = Book Title, Right page = Chapter Title
     const runningLeft =
       side === "left"
         ? ownerTitle.toUpperCase()
-        : `${t("chronicle.chapter.eyebrow", { num: chapNum })} · ${page.title.toUpperCase()}`;
+        : `${chapterEyebrow} · ${page.title.toUpperCase()}`;
 
     return (
       <div
@@ -1484,12 +1624,16 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
             {isOpener && (
               <header className="rvh-chronicle-chapter-header">
                 <span className="rvh-chronicle-chapter-num">
-                  {t("chronicle.chapter.eyebrow", { num: chapNum })}
+                  {chapterEyebrow}
                 </span>
                 <h2 className="rvh-chronicle-chapter-title">{page.title}</h2>
                 <div className="rvh-chronicle-chapter-meta">
-                  {session?.date && <span>{session.date}</span>}
-                  {session?.date && page.readingMinutes ? <span>·</span> : null}
+                  {page.chapterSubtitle && <span>{page.chapterSubtitle}</span>}
+                  {page.chapterSubtitle && (formattedDate || page.readingMinutes) ? (
+                    <span>·</span>
+                  ) : null}
+                  {formattedDate && <span>{formattedDate}</span>}
+                  {formattedDate && page.readingMinutes ? <span>·</span> : null}
                   {page.wordCount && page.readingMinutes ? (
                     <span>
                       {t("chronicle.chapter.readingMeta", {
@@ -1504,7 +1648,11 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                   aria-hidden="true"
                 >
                   <span />
-                  <IconFeather size={12} />
+                  {isCharacterBook ? (
+                    <GrimoireEmblemIcon emblem={localConfig.emblem} size={13} />
+                  ) : (
+                    <IconFeather size={12} />
+                  )}
                   <span />
                 </div>
               </header>
@@ -1649,7 +1797,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                   {session.date && (
                     <>
                       <span>·</span>
-                      <span>{session.date}</span>
+                      <span>{formatDisplayDate(session.date, lang)}</span>
                     </>
                   )}
                 </div>
@@ -1814,7 +1962,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
       return (
         <div className="rvh-grimoire-page-inner rvh-grimoire-page--blank">
           <div className="rvh-grimoire-blank-colophon">
-            {isChronicle ? (
+            {isChronicle && !isCharacterBook ? (
               <IconFeather size={30} />
             ) : (
               <GrimoireEmblemIcon emblem={localConfig.emblem} size={30} />
@@ -1994,7 +2142,11 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
 
   const coverTitleId = `rvh-cover-title-${ownerSlug}`;
 
-  const coverEyebrow = isCharacterBook
+  const coverEyebrow = isCharacterChronicle
+    ? campaign?.title ||
+      character?.campaign ||
+      t("shelf.chronicle.characterBadge")
+    : isCharacterBook
     ? campaign?.title ||
       character?.campaign ||
       t("shelf.characters.journalBadge")
@@ -2002,7 +2154,18 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     ? t("chronicle.toc.subtitle")
     : campaign?.system ?? "RPG";
 
-  const coverSubtitle = isCharacterBook
+  const coverSubtitle = isCharacterChronicle
+    ? book.totalChapters > 0
+      ? chronicleCoverSubtitle
+      : [
+          character?.className,
+          character?.level !== undefined
+            ? t("party.levelShort", { level: character.level })
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · ") || chronicleCoverSubtitle
+    : isCharacterBook
     ? [
         character?.className,
         character?.level !== undefined
@@ -2015,21 +2178,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     ? chronicleCoverSubtitle
     : campaign?.setting || undefined;
 
-  const coverFooter: React.ReactNode = isCharacterBook ? (
-    <>
-      <span>
-        {t("grimoire.cover.pagesCount", { count: book.totalContentPages })}
-      </span>
-      {campaignEntities.sessions.length > 0 && (
-        <>
-          <span>·</span>
-          <span>
-            {t("storefront.kpi.sessions")}: {campaignEntities.sessions.length}
-          </span>
-        </>
-      )}
-    </>
-  ) : isChronicle ? (
+  const coverFooter: React.ReactNode = isChronicle ? (
     book.totalWords > 0 ? (
       <>
         <span>{t("shelf.chronicle.words", { words: book.totalWords })}</span>
@@ -2043,6 +2192,20 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
     ) : (
       <span>{t("shelf.chronicle.noChaptersBadge")}</span>
     )
+  ) : isCharacterBook ? (
+    <>
+      <span>
+        {t("grimoire.cover.pagesCount", { count: book.totalContentPages })}
+      </span>
+      {campaignEntities.sessions.length > 0 && (
+        <>
+          <span>·</span>
+          <span>
+            {t("storefront.kpi.sessions")}: {campaignEntities.sessions.length}
+          </span>
+        </>
+      )}
+    </>
   ) : (
     <>
       <span>
@@ -2246,6 +2409,19 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                     : t("action.edit")}
                 </span>
               )}
+            </button>
+          )}
+
+          {character?.isMine && (
+            <button
+              type="button"
+              className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-sheet-btn"
+              onClick={() => void plugin.activateSheetsView(character.path)}
+              title={t("sheets.action.openFromDiaryTitle")}
+              aria-label={t("sheets.action.openFromDiaryTitle")}
+            >
+              <IconShield size={13} />
+              {!autoSinglePage && <span>{t("sheets.action.openFromDiary")}</span>}
             </button>
           )}
 
@@ -2519,7 +2695,9 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                     <IconBookOpen size={15} />
                   )}
                   <span>
-                    {isCharacterBook
+                    {isCharacterChronicle
+                      ? t("chronicle.openCharacterBook")
+                      : isCharacterBook
                       ? t("grimoire.openJournal")
                       : isChronicle
                       ? t("chronicle.openBook")
@@ -2757,7 +2935,7 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
                             <div className="rvh-cover-swing-face rvh-cover-swing-face--back">
                               <div className="rvh-cover-endpaper-frame">
                                 <span className="rvh-cover-endpaper-crest">
-                                  {isChronicle ? (
+                                  {isChronicle && !isCharacterBook ? (
                                     <IconFeather size={26} />
                                   ) : (
                                     <GrimoireEmblemIcon

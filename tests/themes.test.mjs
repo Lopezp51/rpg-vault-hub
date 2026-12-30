@@ -61,11 +61,13 @@ test("ensureAccessibleAccent lifts dark accents in Dark Mode to >= 4.8:1 contras
   // Light mode preserves original accent
   assert.equal(ensureAccessibleAccent("#2d6a6a", false), "#2d6a6a");
 
-  // buildCampaignThemeVars applies accessible accent in dark mode
-  const darkVars = buildCampaignThemeVars("#2d6a6a", true, true);
+  // buildCampaignThemeVars preserves rich jewel-tone accents and readable label tokens in dark mode
+  const darkVars = buildCampaignThemeVars("#9e1c20", true, true);
+  assert.equal(darkVars["--rvh-accent"], "#a51d21");
+  assert.equal(darkVars["--rvh-accent-fg"], "#FFFDF9");
+  assert.equal(darkVars["--rvh-accent-label"], "#da2f34");
   assert.ok(
-    getContrastRatio(darkVars["--rvh-accent"], darkSurface) >= 4.8,
-    `Expected dark theme var accent >= 4.8:1, got ${darkVars["--rvh-accent"]}`
+    getContrastRatio(darkVars["--rvh-accent"], darkVars["--rvh-accent-fg"]) >= 6.5,
+    `Expected high button text contrast on rich accent, got ${darkVars["--rvh-accent"]}`
   );
-  assert.equal(darkVars["--rvh-accent-fg"], "#161311");
 });

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Notice } from "obsidian";
 import { getEntityBacklinks } from "../data/backlinks";
 import { buildCampaignThemeVars } from "../data/themes";
+import { formatDisplayDate } from "../i18n/index";
 import type {
   AnyEntityRecord,
   EntityReference,
@@ -118,6 +119,7 @@ export const EntityModal: React.FC<EntityModalProps> = ({
     app,
     index,
     settings,
+    lang,
     isDark,
     t,
     refresh,
@@ -593,7 +595,9 @@ export const EntityModal: React.FC<EntityModalProps> = ({
                   {entity.date && (
                     <div className="rvh-meta-row">
                       <span className="rvh-meta-label">{t("modal.field.date")}</span>
-                      <span className="rvh-meta-value">{entity.date}</span>
+                      <span className="rvh-meta-value">
+                        {formatDisplayDate(entity.date, lang)}
+                      </span>
                     </div>
                   )}
                   {entity.act && (

@@ -62,6 +62,7 @@ export type GrimoireEmblem =
   | "crystal"
   | "potion"
   | "kanohi-hau"
+  | "crossandra"
   | "owl"
   | "dragon"
   | "skull"
@@ -84,6 +85,8 @@ export interface GrimoireConfig {
 }
 
 export type ThemePreset = "parchment" | "native";
+
+export type SheetPortraitStyle = "banner" | "compact";
 
 export type NotebookLmFormat = "md" | "txt";
 
@@ -148,13 +151,77 @@ export interface SatelliteNote {
   path: string;
   fileName: string;
   title: string;
-  kind: "quotes" | "reminders" | "excalidraw" | "notes";
+  kind: "quotes" | "reminders" | "excalidraw" | "sheet" | "notes";
   mtime: number;
 }
+
+export type CharacterBookChapterKind = "prologue" | "tale" | "chapter";
+
+export interface CharacterBookChapter {
+  path: string;
+  fileName: string;
+  title: string;
+  kind: CharacterBookChapterKind;
+  order?: number;
+  date?: string;
+  act?: string;
+  subtitle?: string;
+  gmOnly?: boolean;
+  spoiler?: boolean;
+  wordCount: number;
+  mtime: number;
+}
+
+export type Dnd5eAbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
 export interface Dnd5eAbilityScore {
   score: number;
   mod: number;
+}
+
+export interface Dnd5eSavingThrow {
+  mod: number;
+  proficient: boolean;
+}
+
+export type Dnd5eProficiencyLevel = "none" | "half" | "proficient" | "expertise";
+
+export interface Dnd5eSkillSummary {
+  id: string;
+  name: string;
+  ability: Dnd5eAbilityKey;
+  mod: number;
+  level: Dnd5eProficiencyLevel;
+}
+
+export interface Dnd5eAttackSummary {
+  name: string;
+  attackBonus?: string;
+  damage?: string;
+  kind?: string;
+}
+
+export interface Dnd5eSpellSlotSummary {
+  level: number;
+  current: number;
+  max: number;
+  kind?: string;
+}
+
+export interface Dnd5eSpellSummary {
+  name: string;
+  level: number;
+  prepared?: boolean;
+  concentration?: boolean;
+  ritual?: boolean;
+}
+
+export interface Dnd5eSpellcastingSummary {
+  ability?: Dnd5eAbilityKey;
+  spellSaveDc?: number;
+  spellAttackBonus?: number;
+  slotPools: Dnd5eSpellSlotSummary[];
+  spells: Dnd5eSpellSummary[];
 }
 
 export interface Dnd5eSheetSummary {
@@ -170,9 +237,20 @@ export interface Dnd5eSheetSummary {
   ac?: number;
   race?: string;
   background?: string;
-  abilities?: Partial<
-    Record<"str" | "dex" | "con" | "int" | "wis" | "cha", Dnd5eAbilityScore>
-  >;
+  proficiencyBonus?: number;
+  initiative?: number;
+  speed?: number;
+  speeds?: Record<string, number>;
+  senses?: string[];
+  inspiration?: boolean;
+  exhaustion?: number;
+  conditions?: string[];
+  deathSaves?: { successes: number; failures: number };
+  abilities?: Partial<Record<Dnd5eAbilityKey, Dnd5eAbilityScore>>;
+  savingThrows?: Partial<Record<Dnd5eAbilityKey, Dnd5eSavingThrow>>;
+  skills?: Dnd5eSkillSummary[];
+  attacks?: Dnd5eAttackSummary[];
+  spellcasting?: Dnd5eSpellcastingSummary;
   source: "frontmatter" | "sidecar";
 }
 
@@ -185,13 +263,17 @@ export interface PcRecord extends BaseEntityRecord {
   factions: string[];
   isMine: boolean;
   stats?: Record<string, string | number>;
+  sheetNoteRef?: string;
+  sheetNotePath?: string;
   characterSheet?: string;
   characterId?: string;
   sheetSummary?: Dnd5eSheetSummary;
   combat?: CharacterCombatState;
   trackers?: ResourceTracker[];
   satelliteNotes: SatelliteNote[];
+  bookChapters: CharacterBookChapter[];
   grimoire?: GrimoireConfig;
+  chronicleGrimoire?: GrimoireConfig;
 }
 
 export interface LocationRecord extends BaseEntityRecord {
@@ -284,7 +366,10 @@ export interface HubSettings {
   settingsLayout: "tabs" | "list";
   lastActiveCampaignSlug?: string;
   pinnedNotebookTarget?: string;
+  pinnedChronicleTarget?: string;
   pinnedChronicleSlug?: string;
+  pinnedSheetPcPath?: string;
+  sheetPortraitStyle: SheetPortraitStyle;
 }
 
 export interface DemoSpec {

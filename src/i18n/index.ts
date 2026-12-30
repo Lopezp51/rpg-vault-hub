@@ -46,3 +46,24 @@ export function t(
 export function getDictionary(lang: ResolvedLanguage): Record<TranslationKey, string> {
   return DICTIONARIES[lang] ?? ptBR;
 }
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/;
+
+/**
+ * Formats ISO `YYYY-MM-DD` dates for display (`DD/MM/YYYY` in `pt-BR`,
+ * keeping ISO `YYYY-MM-DD` in `en`). Non-ISO strings are returned untouched.
+ */
+export function formatDisplayDate(
+  rawDate: string | undefined,
+  lang: ResolvedLanguage = "pt-BR"
+): string {
+  if (!rawDate) return "";
+  const trimmed = rawDate.trim();
+  const match = trimmed.match(ISO_DATE_RE);
+  if (!match) return trimmed;
+  const [, year, month, day] = match;
+  if (lang === "pt-BR") {
+    return `${day}/${month}/${year}`;
+  }
+  return `${year}-${month}-${day}`;
+}

@@ -6,6 +6,7 @@ import type {
   NpcRecord,
   ViewMode,
 } from "../data/types";
+import { formatDisplayDate, type ResolvedLanguage } from "../i18n/index";
 import { useHub } from "./HubContext";
 import {
   EntityTypeIcon,
@@ -31,7 +32,8 @@ function getEntitySubtitle(
   t: (
     key: "party.levelShort" | "supplements.cr",
     params?: Record<string, string | number>
-  ) => string
+  ) => string,
+  lang: ResolvedLanguage
 ): string {
   switch (entity.type) {
     case "npc":
@@ -60,7 +62,12 @@ function getEntitySubtitle(
         .filter(Boolean)
         .join(" · ");
     case "session":
-      return [entity.act, entity.date].filter(Boolean).join(" · ");
+      return [
+        entity.act,
+        entity.date ? formatDisplayDate(entity.date, lang) : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "campaign":
       return [entity.system, entity.setting].filter(Boolean).join(" · ");
   }
@@ -68,8 +75,8 @@ function getEntitySubtitle(
 
 export const EntityCard = React.memo<EntityCardProps>(
   ({ entity, viewMode, coverSrc, connectionCount, memberCount, onSelect }) => {
-    const { t } = useHub();
-    const subtitle = getEntitySubtitle(entity, t);
+    const { lang, t } = useHub();
+    const subtitle = getEntitySubtitle(entity, t, lang);
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();

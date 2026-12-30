@@ -232,8 +232,15 @@ export interface SafeFrontmatterPatch {
   accent?: string;
   setting?: string;
   grimoire?: GrimoireConfig;
+  chronicle_grimoire?: GrimoireConfig;
   combat?: CharacterCombatState;
   trackers?: ResourceTracker[];
+  sheet_note?: string;
+  character_sheet?: string;
+  character_id?: string;
+  character_name?: string;
+  character_level?: number;
+  character_edition?: string;
 }
 
 /**
@@ -323,6 +330,9 @@ export async function updateEntityFrontmatter(
     if (patch.grimoire !== undefined) {
       fm.grimoire = serializeGrimoireConfig(patch.grimoire);
     }
+    if (patch.chronicle_grimoire !== undefined) {
+      fm.chronicle_grimoire = serializeGrimoireConfig(patch.chronicle_grimoire);
+    }
     if (patch.combat !== undefined) {
       fm.combat = serializeCombatForFrontmatter(patch.combat);
     }
@@ -333,5 +343,17 @@ export async function updateEntityFrontmatter(
         fm.trackers = serializeTrackersForFrontmatter(patch.trackers);
       }
     }
+    setOrDeleteString("sheet_note", patch.sheet_note);
+    setOrDeleteString("character_sheet", patch.character_sheet);
+    setOrDeleteString("character_id", patch.character_id);
+    setOrDeleteString("character_name", patch.character_name);
+    if (patch.character_level !== undefined) {
+      if (Number.isFinite(patch.character_level) && patch.character_level > 0) {
+        fm.character_level = Math.floor(patch.character_level);
+      } else {
+        delete fm.character_level;
+      }
+    }
+    setOrDeleteString("character_edition", patch.character_edition);
   });
 }

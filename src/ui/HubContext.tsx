@@ -21,6 +21,7 @@ export type HubViewAction =
   | "open-hub"
   | "open-notebooks"
   | "open-chronicle"
+  | "open-sheets"
   | "navigate-back"
   | "navigate-forward";
 
@@ -36,6 +37,8 @@ export interface HubPluginApi {
   activateHubView: (action?: HubViewAction) => Promise<void>;
   activateNotebooksView: (target?: BookViewTarget) => Promise<void>;
   activateChronicleView: (target?: BookViewTarget) => Promise<void>;
+  activateSheetsView: (pcPath?: string) => Promise<void>;
+  openNotebookSplitForPc: (pcPath: string, campaignSlug?: string) => Promise<void>;
   activateCharacterPane: (pcPath?: string) => Promise<void>;
   activateQuickActionsPane: () => Promise<void>;
   openCreateEntityModal: (defaultType?: EntityType, campaignSlug?: string) => void;

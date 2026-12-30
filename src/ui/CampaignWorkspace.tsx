@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { normalizeEntityName } from "../data/schema";
 import { hasGmSecrets } from "../data/sessionLayers";
 import { buildCampaignThemeVars } from "../data/themes";
+import { formatDisplayDate } from "../i18n/index";
 import type {
   AnyEntityRecord,
   CampaignRecord,
@@ -81,7 +82,7 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
   renderBookReader,
   renderPartyView,
 }) => {
-  const { index, settings, isDark, t, updateSettings, openEntity } = useHub();
+  const { index, settings, lang, isDark, t, updateSettings, openEntity } = useHub();
 
   const [search, setSearch] = useState("");
   const [npcGroupMode, setNpcGroupMode] = useState<NpcGroupMode>("city");
@@ -570,7 +571,9 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
                         <div className="rvh-session-chapter-meta">
                           {session.act && <span>{session.act}</span>}
                           {session.chapter && <span>{session.chapter}</span>}
-                          {session.date && <span>{session.date}</span>}
+                          {session.date && (
+                            <span>{formatDisplayDate(session.date, lang)}</span>
+                          )}
                         </div>
                         <h3>{session.title}</h3>
                         {session.bodyExcerpt && (
