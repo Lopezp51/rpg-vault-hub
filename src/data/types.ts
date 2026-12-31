@@ -132,6 +132,8 @@ export interface BackpackItemEntry {
   weight: number;
   value?: string;
   stat?: string;
+  attackBonus?: string;
+  damageType?: string;
   slot?: string;
   equipped: boolean;
   requiresAttunement?: boolean;
@@ -377,6 +379,8 @@ export interface ItemRecord extends BaseEntityRecord {
   weightUnit?: WeightUnit;
   value?: string;
   stat?: string;
+  attackBonus?: string;
+  damageType?: string;
   slot?: string;
   attunement?: boolean;
   charges?: number;

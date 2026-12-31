@@ -396,6 +396,20 @@ function normalizeItemEntry(
     weight: Math.max(0, Math.round(toSafeNumber(rec.weight, 0) * 100) / 100),
     value: typeof rec.value === "string" && rec.value.trim() ? rec.value.trim() : undefined,
     stat: typeof rec.stat === "string" && rec.stat.trim() ? rec.stat.trim() : undefined,
+    attackBonus:
+      typeof rec.attackBonus === "string" && rec.attackBonus.trim()
+        ? rec.attackBonus.trim()
+        : typeof rec.attack_bonus === "string" && rec.attack_bonus.trim()
+        ? rec.attack_bonus.trim()
+        : typeof rec.attackBonus === "number" && Number.isFinite(rec.attackBonus)
+        ? (rec.attackBonus >= 0 ? `+${rec.attackBonus}` : String(rec.attackBonus))
+        : undefined,
+    damageType:
+      typeof rec.damageType === "string" && rec.damageType.trim()
+        ? rec.damageType.trim()
+        : typeof rec.damage_type === "string" && rec.damage_type.trim()
+        ? rec.damage_type.trim()
+        : undefined,
     slot: typeof rec.slot === "string" && rec.slot.trim() ? rec.slot.trim() : undefined,
     equipped: Boolean(rec.equipped),
     requiresAttunement:
@@ -530,6 +544,8 @@ export function serializeBackpackState(
       if (item.ref) out.ref = item.ref;
       if (item.value) out.value = item.value;
       if (item.stat) out.stat = item.stat;
+      if (item.attackBonus) out.attackBonus = item.attackBonus;
+      if (item.damageType) out.damageType = item.damageType;
       if (item.slot) out.slot = item.slot;
       if (item.requiresAttunement) out.requiresAttunement = true;
       if (item.attuned) out.attuned = true;
