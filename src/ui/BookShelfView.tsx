@@ -227,7 +227,6 @@ export const BookShelfView: React.FC<BookShelfViewProps> = ({
             <div
               className="rvh-segmented rvh-shelf-tabs"
               role="tablist"
-              aria-label={t("nav.modeChronicle")}
             >
               <button
                 type="button"

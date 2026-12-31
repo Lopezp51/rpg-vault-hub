@@ -383,7 +383,7 @@ export const CampaignWorkspace: React.FC<CampaignWorkspaceProps> = ({
         </div>
 
         {/* Campaign Tabs */}
-        <nav className="rvh-campaign-tabs" aria-label={campaign.title}>
+        <nav className="rvh-campaign-tabs">
           {tabs.map((tab) => (
             <button
               key={tab.id}

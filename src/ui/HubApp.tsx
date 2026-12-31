@@ -686,10 +686,7 @@ export const HubApp: React.FC<HubAppProps> = ({
               </div>
 
               {/* Isolated Hub Sections: Active Campaign Dropdown | Characters | Supplements */}
-              <nav
-                className="rvh-topbar-tabs"
-                aria-label={t("app.name")}
-              >
+              <nav className="rvh-topbar-tabs">
                 <div
                   ref={switcherRef}
                   className={
@@ -764,7 +761,6 @@ export const HubApp: React.FC<HubAppProps> = ({
                     <div
                       className="rvh-campaign-switcher-menu"
                       role="menu"
-                      aria-label={t("switcher.activeCampaignLabel")}
                     >
                       <div className="rvh-switcher-menu-heading">
                         {t("switcher.activeCampaignLabel")}

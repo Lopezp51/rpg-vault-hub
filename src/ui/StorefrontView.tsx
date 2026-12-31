@@ -240,7 +240,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </button>
 
                 {index.campaigns.length > 1 && (
-                  <div className="rvh-hero-switcher" aria-label={t("storefront.switchSpotlight")}>
+                  <div className="rvh-hero-switcher">
                     {index.campaigns.slice(0, 5).map((c) => (
                       <button
                         key={c.slug}

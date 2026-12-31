@@ -388,7 +388,7 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
     <div className={bookClasses}>
       {/* Left Column: Collapsible Table of Contents */}
       {!tocCollapsed && (
-        <aside className="rvh-book-toc" aria-label={t("book.toc")}>
+        <aside className="rvh-book-toc">
           <div className="rvh-book-toc-header">
             <div className="rvh-book-toc-title">
               <IconBookOpen size={14} />
@@ -521,7 +521,6 @@ export const BookReaderView: React.FC<BookReaderViewProps> = ({
               <div
                 className="rvh-segmented rvh-layer-switcher"
                 role="tablist"
-                aria-label={t("notebooklm.layers")}
               >
                 <span className="rvh-layer-icon" aria-hidden="true">
                   <IconLayers size={13} />

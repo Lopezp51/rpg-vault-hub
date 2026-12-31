@@ -168,7 +168,6 @@ export const LoreDrawer: React.FC<LoreDrawerProps> = ({
           ? "rvh-lore-drawer rvh-lore-drawer--pinned"
           : "rvh-lore-drawer"
       }
-      aria-label={t("book.drawer.title")}
     >
       <div className="rvh-drawer-header">
         <div className="rvh-drawer-title">

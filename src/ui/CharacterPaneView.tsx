@@ -686,7 +686,7 @@ const CharacterPaneApp: React.FC<CharacterPaneAppProps> = ({
             </section>
 
             {/* Compact Sub-Tabs: Combate & Cargas | Lembretes | Quotes | Dossiê */}
-            <nav className="rvh-char-pane-tabs" aria-label={selectedPc.title}>
+            <nav className="rvh-char-pane-tabs">
               <button
                 type="button"
                 className={

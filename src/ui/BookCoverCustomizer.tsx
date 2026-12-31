@@ -300,7 +300,6 @@ export const BookCoverCustomizer: React.FC<BookCoverCustomizerProps> = ({
         <div
           className="rvh-segmented rvh-studio-mode-switch"
           role="tablist"
-          aria-label={t("grimoire.customizer.title")}
         >
           <button
             type="button"
@@ -704,7 +703,6 @@ export const BookCoverCustomizer: React.FC<BookCoverCustomizerProps> = ({
               <div
                 className="rvh-studio-emblem-cats"
                 role="tablist"
-                aria-label={t("grimoire.customizer.emblem")}
               >
                 {GRIMOIRE_EMBLEM_GROUPS.map((group) => (
                   <button
