@@ -29,7 +29,7 @@
 ---
 
 ## Manutenção & Higiene (quando desejar)
-- [ ] **Limpar pastas de teste antigas no Vault:** `Characters/` (`Character73697.md`) e `D&D Character Sheet/` (resquícios dos plugins desativados `character-sheets` e `automated-dnd-character-sheet`).
-- [ ] **Organizar commits separados nos dois repositórios Git:**
+- [x] **Limpar pastas de teste antigas no Vault:** `Characters/` (`Character73697.md`) e `D&D Character Sheet/` (resquícios dos plugins desativados `character-sheets` e `automated-dnd-character-sheet`).
+- [x] **Organizar commits separados nos dois repositórios Git:**
   - `rpg-vault-hub` (branch `feat/character-sheets-view` → merge para `develop`): integração `ttrpg-ui-toolkit`, Hero Banner/Compacto + suporte a `.mp4`/`.webm`, centralização de cores em `themes.ts`, correção de persistência de campanha ativa (`fromRestore`), datas `DD/MM/YYYY`, card fixado em 1º na Estante, `setupTabletopLayout` abrindo a ficha ativa na lateral direita e emblema `crossandra`.
   - `RPG-Vault` (branch `main`): ativação de `ttrpg-ui-toolkit`, migração de `Cassandra/Ficha.md`, retratos + banner animado, `accent: "#9e1c20"` na Era de Ouro e `emblem: crossandra`.
