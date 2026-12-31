@@ -1,5 +1,6 @@
 import type { App, TFile } from "obsidian";
 import { computeBacklinks } from "../data/backlinks";
+import { isBackpackNoteFileName } from "../data/inventory";
 import {
   classifyCharacterBookChapter,
   normalizeEntityName,
@@ -279,6 +280,7 @@ export async function scanVaultIndex(
 
     const satellites: SatelliteNote[] = [];
     const bookChapters: CharacterBookChapter[] = [];
+    let backpackNotePath: string | undefined;
     if (!isGenericPcFolder) {
       for (const entry of nonEntityFiles) {
         const { file, frontmatter, body } = entry;
@@ -286,6 +288,26 @@ export async function scanVaultIndex(
         if (!file.path.startsWith(`${pc.folder}/`)) continue;
 
         const fileFolder = getParentFolder(file.path);
+        const fmType =
+          typeof frontmatter?.type === "string"
+            ? frontmatter.type.trim().toLowerCase()
+            : typeof frontmatter?.tipo === "string"
+            ? frontmatter.tipo.trim().toLowerCase()
+            : "";
+        if (
+          fmType === "backpack" ||
+          fmType === "mochila" ||
+          fmType === "inventory" ||
+          fmType === "inventario" ||
+          Boolean(frontmatter?.backpack_for || frontmatter?.mochila_de) ||
+          (fileFolder === pc.folder && isBackpackNoteFileName(file.basename))
+        ) {
+          if (!backpackNotePath) {
+            backpackNotePath = file.path;
+          }
+          continue;
+        }
+
         const chapter = classifyCharacterBookChapter({
           path: file.path,
           fileName: file.basename,
@@ -315,8 +337,26 @@ export async function scanVaultIndex(
       satellites.sort((a, b) => a.title.localeCompare(b.title));
       pc.satelliteNotes = satellites;
       pc.bookChapters = sortCharacterBookChapters(bookChapters);
+    } else if (pc.folder) {
+      const expectedGenericName = `${pc.title} - Mochila`.toLowerCase();
+      for (const entry of nonEntityFiles) {
+        const { file, frontmatter } = entry;
+        if (getParentFolder(file.path) !== pc.folder) continue;
+        const backFor =
+          typeof frontmatter?.backpack_for === "string"
+            ? stripWikilink(frontmatter.backpack_for).toLowerCase()
+            : "";
+        if (
+          file.basename.toLowerCase() === expectedGenericName ||
+          (backFor && backFor === pc.title.toLowerCase())
+        ) {
+          backpackNotePath = file.path;
+          break;
+        }
+      }
     }
 
+    pc.backpackNotePath = backpackNotePath;
     pc.sheetNotePath = resolveSheetNotePath(app, pc, satellites);
   }
 

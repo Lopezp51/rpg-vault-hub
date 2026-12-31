@@ -168,6 +168,14 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     });
 
     this.addCommand({
+      id: "open-character-backpack",
+      name: t(lang, "command.openBackpack"),
+      callback: () => {
+        this.openBackpackModal();
+      },
+    });
+
+    this.addCommand({
       id: "navigate-back",
       name: t(lang, "command.navigateBack"),
       callback: () => {
@@ -658,6 +666,22 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
     const modal = new RpgStandaloneModal(this.app, this, {
       kind: "notebooklm",
       campaignSlug,
+    });
+    modal.open();
+  }
+
+  openBackpackModal(pcPath?: string): void {
+    const targetPc =
+      (pcPath ? this.index.pcs.find((p) => p.path === pcPath) : undefined) ??
+      resolveDefaultSheetPc(this.index, this.settings);
+    if (!targetPc) {
+      new Notice(t(this.getCurrentLang(), "backpack.noPcNotice"));
+      return;
+    }
+    const modal = new RpgStandaloneModal(this.app, this, {
+      kind: "backpack",
+      pcPath: targetPc.path,
+      campaignSlug: targetPc.campaignSlug || undefined,
     });
     modal.open();
   }
