@@ -8,6 +8,7 @@ import type {
   ThemePreset,
   VaultIndex,
   ViewMode,
+  WeightUnit,
 } from "./types";
 import type { LanguageSetting } from "../i18n/index";
 
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: HubSettings = {
   pinnedChronicleSlug: undefined,
   pinnedSheetPcPath: undefined,
   sheetPortraitStyle: "compact",
+  weightUnit: "lb",
 };
 
 function isLanguage(value: unknown): value is LanguageSetting {
@@ -58,6 +60,10 @@ function isNotebookLmFormat(value: unknown): value is NotebookLmFormat {
 
 function isSheetPortraitStyle(value: unknown): value is SheetPortraitStyle {
   return value === "banner" || value === "compact";
+}
+
+function isWeightUnit(value: unknown): value is WeightUnit {
+  return value === "lb" || value === "kg";
 }
 
 function cleanFolder(value: unknown, fallback: string): string {
@@ -181,6 +187,9 @@ export function normalizeSettings(raw: unknown): HubSettings {
     sheetPortraitStyle: isSheetPortraitStyle(input.sheetPortraitStyle)
       ? input.sheetPortraitStyle
       : DEFAULT_SETTINGS.sheetPortraitStyle,
+    weightUnit: isWeightUnit(input.weightUnit)
+      ? input.weightUnit
+      : DEFAULT_SETTINGS.weightUnit,
   };
 }
 

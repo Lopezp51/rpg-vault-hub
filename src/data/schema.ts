@@ -141,6 +141,26 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   "item de",
   "rarity",
   "raridade",
+  "weight",
+  "peso",
+  "value",
+  "valor",
+  "price",
+  "preco",
+  "preço",
+  "stat",
+  "bonus",
+  "bônus",
+  "slot",
+  "espaco",
+  "espaço",
+  "attunement",
+  "sintonizacao",
+  "sintonização",
+  "charges",
+  "charges_reset",
+  "backpack_for",
+  "mochila_de",
   "creature_type",
   "tipo_criatura",
   "cr",
@@ -545,7 +565,15 @@ export function parseEntityType(
   const rawType = asString(getField(fm, ["type", "tipo"]));
   if (rawType) {
     const norm = normalizeKey(rawType);
-    if (norm === "sheet" || norm === "ficha" || norm === "character-sheet") {
+    if (
+      norm === "sheet" ||
+      norm === "ficha" ||
+      norm === "character-sheet" ||
+      norm === "backpack" ||
+      norm === "mochila" ||
+      norm === "inventory" ||
+      norm === "inventario"
+    ) {
       return null;
     }
     // Solo literary chapters/tales/prologues inside a PC's folder belong to that PC's Book,
@@ -594,8 +622,10 @@ export function parseEntityType(
     return null;
   }
 
-  // Dedicated character sheet notes (`sheet_for` without explicit entity type) are satellites, not standalone entities
-  if (asString(getField(fm, ["sheet_for"]))) {
+  // Dedicated character sheet or backpack notes are satellites, not standalone entities
+  if (
+    asString(getField(fm, ["sheet_for", "backpack_for", "mochila_de"]))
+  ) {
     return null;
   }
 
@@ -987,12 +1017,36 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
       const rawHolder = asString(
         getField(fm, ["holder", "está com/em", "esta com/em", "posse", "location", "localizacao", "localização"])
       );
+      const rawReset = normalizeKey(
+        asString(getField(fm, ["charges_reset"])) ?? ""
+      );
+      const chargesReset: ItemRecord["chargesReset"] =
+        rawReset === "short" || rawReset === "curto"
+          ? "short"
+          : rawReset === "long" || rawReset === "longo"
+          ? "long"
+          : rawReset === "dawn" || rawReset === "amanhecer"
+          ? "dawn"
+          : rawReset === "manual"
+          ? "manual"
+          : undefined;
       const record: ItemRecord = {
         ...base,
         type: "item",
         holder: rawHolder ? stripWikilink(rawHolder) : undefined,
         rarity: asString(getField(fm, ["rarity", "raridade"])),
         category: asString(getField(fm, ["category", "categoria"])),
+        weight: asNumber(getField(fm, ["weight", "peso"])),
+        value: asString(getField(fm, ["value", "valor", "price", "preco", "preço"])),
+        stat: asString(getField(fm, ["stat", "bonus", "bônus"])),
+        slot: asString(getField(fm, ["slot", "espaco", "espaço"])),
+        attunement:
+          getField(fm, ["attunement", "sintonizacao", "sintonização"]) !== undefined
+            ? asBoolean(getField(fm, ["attunement", "sintonizacao", "sintonização"]))
+            : undefined,
+        charges: asNumber(getField(fm, ["charges", "cargas"])),
+        chargesReset,
+        isGlobal: !base.campaignSlug || undefined,
       };
       return record;
     }
