@@ -47,6 +47,7 @@ import {
 import type { HubPluginApi } from "./HubContext";
 import type { HubViewHost } from "./HubView";
 import {
+  IconBackpack,
   IconBookMarked,
   IconCheck,
   IconChevronDown,
@@ -853,6 +854,18 @@ const CharacterSheetsApp: React.FC<CharacterSheetsAppProps> = ({
 
           {selectedPc && (
             <>
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--secondary rvh-btn--sm"
+                onClick={() => plugin.openBackpackModal(selectedPc.path)}
+                title={t("sheets.action.openBackpackTitle")}
+              >
+                <IconBackpack size={13} />
+                <span className="rvh-sheets-btn-label">
+                  {t("sheets.action.openBackpack")}
+                </span>
+              </button>
+
               <button
                 type="button"
                 className="rvh-btn rvh-btn--secondary rvh-btn--sm"

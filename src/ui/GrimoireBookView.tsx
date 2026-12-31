@@ -39,6 +39,7 @@ import { BookCoverCustomizer } from "./BookCoverCustomizer";
 import { GrimoireCoverArt, GrimoireEmblemIcon } from "./GrimoireCoverArt";
 import { useHub } from "./HubContext";
 import {
+  IconBackpack,
   IconBookClosed,
   IconBookOpen,
   IconChevronLeft,
@@ -2413,16 +2414,30 @@ export const GrimoireBookView: React.FC<GrimoireBookViewProps> = ({
           )}
 
           {character?.isMine && (
-            <button
-              type="button"
-              className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-sheet-btn"
-              onClick={() => void plugin.activateSheetsView(character.path)}
-              title={t("sheets.action.openFromDiaryTitle")}
-              aria-label={t("sheets.action.openFromDiaryTitle")}
-            >
-              <IconShield size={13} />
-              {!autoSinglePage && <span>{t("sheets.action.openFromDiary")}</span>}
-            </button>
+            <>
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--secondary rvh-btn--sm"
+                onClick={() => plugin.openBackpackModal(character.path)}
+                title={t("sheets.action.openBackpackTitle")}
+                aria-label={t("sheets.action.openBackpackTitle")}
+              >
+                <IconBackpack size={13} />
+                {!autoSinglePage && (
+                  <span>{t("sheets.action.openBackpack")}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                className="rvh-btn rvh-btn--secondary rvh-btn--sm rvh-grimoire-sheet-btn"
+                onClick={() => void plugin.activateSheetsView(character.path)}
+                title={t("sheets.action.openFromDiaryTitle")}
+                aria-label={t("sheets.action.openFromDiaryTitle")}
+              >
+                <IconShield size={13} />
+                {!autoSinglePage && <span>{t("sheets.action.openFromDiary")}</span>}
+              </button>
+            </>
           )}
 
           <button
