@@ -32,6 +32,8 @@ export interface EmbeddedTtrpgSheetProps {
   toolkitAvailable: boolean;
   hero?: SheetHeroBannerData;
   refreshNonce?: number;
+  stateSyncNonce?: number;
+  onTtrpgInteraction?: () => void;
   loadingLabel: string;
   errorLabel: string;
   pluginMissingBanner: string;
@@ -60,6 +62,8 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
   toolkitAvailable,
   hero,
   refreshNonce = 0,
+  stateSyncNonce = 0,
+  onTtrpgInteraction,
   loadingLabel,
   errorLabel,
   pluginMissingBanner,
@@ -73,7 +77,11 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
   const mountedPathRef = useRef<string | null>(null);
   const lastRawRef = useRef<string | null>(null);
   const lastRefreshNonceRef = useRef<number>(refreshNonce);
+  const lastStateSyncNonceRef = useRef<number>(stateSyncNonce);
   const renderSeqRef = useRef<number>(0);
+  const interactionTimerRef = useRef<number | null>(null);
+  const onTtrpgInteractionRef = useRef(onTtrpgInteraction);
+  onTtrpgInteractionRef.current = onTtrpgInteraction;
 
   const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
   const [mounting, setMounting] = useState<boolean>(true);
@@ -126,6 +134,10 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
   useEffect(() => {
     return () => {
       renderSeqRef.current += 1;
+      if (interactionTimerRef.current !== null) {
+        window.clearTimeout(interactionTimerRef.current);
+        interactionTimerRef.current = null;
+      }
       activeChildRef.current?.unload();
       activeChildRef.current = null;
       slot0Ref.current?.replaceChildren();
@@ -144,7 +156,7 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
     const seq = ++renderSeqRef.current;
     const isPathSwitch = mountedPathRef.current !== sheetPath;
     const isManualRefresh = lastRefreshNonceRef.current !== refreshNonce;
-    lastRefreshNonceRef.current = refreshNonce;
+    const isStateSync = lastStateSyncNonceRef.current !== stateSyncNonce;
 
     if (isPathSwitch) {
       activeChildRef.current?.unload();
@@ -175,8 +187,13 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
         const raw = await app.vault.cachedRead(abstract as TFile);
         if (seq !== renderSeqRef.current) return;
 
-        // Skip redundant re-render if raw content is unchanged and not a manual refresh
-        if (!isPathSwitch && !isManualRefresh && lastRawRef.current === raw) {
+        // Skip redundant re-render if raw content is unchanged and neither manual refresh nor state sync
+        if (
+          !isPathSwitch &&
+          !isManualRefresh &&
+          !isStateSync &&
+          lastRawRef.current === raw
+        ) {
           nextChild.unload();
           return;
         }
@@ -191,10 +208,23 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
         await MarkdownRenderer.render(app, body, targetEl, sheetPath, nextChild);
         if (seq !== renderSeqRef.current) return;
 
-        // Wait two frames so TTRPG UI Toolkit widgets finish mounting inside the staging slot
+        // Wait briefly so TTRPG UI Toolkit async widgets (`kv.get()` + Vue mount) finish
+        // inside the staging slot; bounded by setTimeout so background tabs never stall on rAF.
         await new Promise<void>((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          const fallback = window.setTimeout(done, 75);
           window.requestAnimationFrame(() => {
-            window.requestAnimationFrame(() => resolve());
+            window.requestAnimationFrame(() => {
+              window.setTimeout(() => {
+                window.clearTimeout(fallback);
+                done();
+              }, 24);
+            });
           });
         });
         if (seq !== renderSeqRef.current) return;
@@ -209,6 +239,8 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
         setActiveSlot(targetSlot);
         activeChildRef.current = nextChild;
         lastRawRef.current = raw;
+        lastRefreshNonceRef.current = refreshNonce;
+        lastStateSyncNonceRef.current = stateSyncNonce;
         committed = true;
 
         oldChild?.unload();
@@ -237,7 +269,39 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
         nextChild.unload();
       }
     };
-  }, [app, sheetPath, refreshNonce, fileRevision, errorLabel]);
+  }, [app, sheetPath, refreshNonce, stateSyncNonce, fileRevision, errorLabel]);
+
+  const scheduleInteractionNotify = (): void => {
+    if (!onTtrpgInteractionRef.current) return;
+    if (interactionTimerRef.current !== null) {
+      window.clearTimeout(interactionTimerRef.current);
+    }
+    interactionTimerRef.current = window.setTimeout(() => {
+      interactionTimerRef.current = null;
+      onTtrpgInteractionRef.current?.();
+    }, 95);
+  };
+
+  const handleStageClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (
+      target.closest(
+        'button, [role="button"], [role="checkbox"], input[type="checkbox"]'
+      )
+    ) {
+      scheduleInteractionNotify();
+    }
+  };
+
+  const handleStageKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest("button, input")) {
+      scheduleInteractionNotify();
+    }
+  };
 
   const hasHeroBanner = Boolean(hero && activePortraitSrc);
 
@@ -479,7 +543,11 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
           {errorLabel}: {renderError}
         </div>
       )}
-      <div className="rvh-ttrpg-sheet-stage">
+      <div
+        className="rvh-ttrpg-sheet-stage"
+        onClickCapture={handleStageClick}
+        onKeyDownCapture={handleStageKeyDown}
+      >
         <div
           ref={slot0Ref}
           className={[

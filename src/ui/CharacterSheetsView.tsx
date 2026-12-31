@@ -148,6 +148,10 @@ const CharacterSheetsApp: React.FC<CharacterSheetsAppProps> = ({
 
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [embedNonce, setEmbedNonce] = useState<number>(0);
+  const [stateSyncNonce, setStateSyncNonce] = useState<number>(0);
+  const viewInstanceIdRef = useRef<string>(
+    `sheets-${Math.random().toString(36).slice(2, 10)}`
+  );
   const [lightboxState, setLightboxState] = useState<{
     images: string[];
     index: number;
@@ -670,6 +674,39 @@ const CharacterSheetsApp: React.FC<CharacterSheetsAppProps> = ({
     !hasTtrpgSheet && !dnd5ePluginAvailable && selectedPc?.characterId
   );
 
+  // Live cross-view sync: refresh when another view updates this character's TTRPG state
+  // or when the user switches back onto this sheet tab after editing elsewhere.
+  useEffect(() => {
+    const activeSheetPath = selectedPc?.sheetNotePath;
+    if (!activeSheetPath) return;
+
+    const unsub = plugin.subscribeTtrpgState((changedPath, sourceId) => {
+      if (
+        changedPath === activeSheetPath &&
+        sourceId !== viewInstanceIdRef.current
+      ) {
+        setStateSyncNonce((n) => n + 1);
+      }
+    });
+
+    const leafRef = app.workspace.on("active-leaf-change", (leaf) => {
+      if (leaf?.view?.getViewType() === CHARACTER_SHEETS_VIEW_TYPE) {
+        setStateSyncNonce((n) => n + 1);
+      }
+    });
+
+    return () => {
+      unsub();
+      app.workspace.offref(leafRef);
+    };
+  }, [app, plugin, selectedPc?.sheetNotePath]);
+
+  const handleTtrpgInteraction = useCallback(() => {
+    const activeSheetPath = selectedPc?.sheetNotePath;
+    if (!activeSheetPath) return;
+    plugin.notifyTtrpgStateChanged(activeSheetPath, viewInstanceIdRef.current);
+  }, [plugin, selectedPc?.sheetNotePath]);
+
   const rootClasses = [
     "rvh-root",
     "rvh-sheets-root",
@@ -935,6 +972,8 @@ const CharacterSheetsApp: React.FC<CharacterSheetsAppProps> = ({
             toolkitAvailable={toolkitAvailable}
             hero={heroBannerData}
             refreshNonce={embedNonce}
+            stateSyncNonce={stateSyncNonce}
+            onTtrpgInteraction={handleTtrpgInteraction}
             loadingLabel={t("sheets.ttrpg.loading")}
             errorLabel={t("sheets.ttrpg.error")}
             pluginMissingBanner={t("sheets.ttrpg.pluginMissingBanner")}

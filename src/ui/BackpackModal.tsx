@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Notice } from "obsidian";
+import { Notice, type TFile } from "obsidian";
 import {
   applyCurrencyDelta,
   applyCurrencySpend,
@@ -37,14 +37,21 @@ import {
   loadCharacterBackpack,
   saveCharacterBackpack,
 } from "../services/inventoryService";
+import {
+  extractSheetCombatProfile,
+  resolveWeaponCombatStats,
+  type SheetCombatProfile,
+} from "../data/weaponCombat";
 import { useHub } from "./HubContext";
 import {
   IconArmor,
   IconArrowLeftRight,
   IconBackpack,
   IconBookOpen,
+  IconCheck,
   IconChevronDown,
   IconClose,
+  IconCopy,
   IconCrown,
   IconDiamond,
   IconEdit,
@@ -152,6 +159,8 @@ interface ItemDraftForm {
   weight: string;
   value: string;
   stat: string;
+  attackBonus: string;
+  damageType: string;
   slot: string;
   requiresAttunement: boolean;
   isQuestRelic: boolean;
@@ -172,6 +181,8 @@ function createEmptyItemDraft(): ItemDraftForm {
     weight: "1",
     value: "",
     stat: "",
+    attackBonus: "",
+    damageType: "",
     slot: "",
     requiresAttunement: false,
     isQuestRelic: false,
@@ -230,6 +241,11 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
   const [catalogQuery, setCatalogQuery] = useState<string>("");
   const [draft, setDraft] = useState<ItemDraftForm>(createEmptyItemDraft);
   const [savingItem, setSavingItem] = useState<boolean>(false);
+  const [sheetCombatProfile, setSheetCombatProfile] = useState<
+    SheetCombatProfile | undefined
+  >(undefined);
+  const [copiedRollKey, setCopiedRollKey] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   const currencyRef = useRef<HTMLDivElement | null>(null);
   const weightRef = useRef<HTMLDivElement | null>(null);
@@ -248,10 +264,70 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       setActiveContainerId(res.state.containers[0]?.id ?? "backpack");
       setLoading(false);
     });
+
+    if (pc.sheetNotePath) {
+      const sheetFile = app.vault.getAbstractFileByPath(pc.sheetNotePath);
+      if (sheetFile && "extension" in sheetFile) {
+        const sf = sheetFile as TFile;
+        const fm = app.metadataCache.getFileCache(sf)?.frontmatter as
+          | Record<string, unknown>
+          | undefined;
+        const fmLevel =
+          typeof fm?.level === "number"
+            ? fm.level
+            : typeof fm?.nivel === "number"
+            ? fm.nivel
+            : pc.level;
+        void app.vault.cachedRead(sf).then((raw) => {
+          if (!cancelled) {
+            setSheetCombatProfile(extractSheetCombatProfile(raw, fmLevel));
+          }
+        });
+      }
+    } else {
+      setSheetCombatProfile(undefined);
+    }
+
     return () => {
       cancelled = true;
     };
   }, [app, pc, settings.weightUnit]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const copyRollFormula = useCallback(
+    (cmd: string, key: string) => {
+      const markCopied = () => {
+        setCopiedRollKey(key);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopiedRollKey(null);
+        }, 1250);
+        new Notice(t("combat.roll.copiedNotice", { cmd }));
+      };
+
+      if (
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        void navigator.clipboard.writeText(cmd).then(markCopied).catch(() => {
+          markCopied();
+        });
+      } else {
+        markCopied();
+      }
+    },
+    [t]
+  );
 
   // Close popovers on outside click
   useEffect(() => {
@@ -851,6 +927,8 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       weight: String(item.weight),
       value: item.value ?? "",
       stat: item.stat ?? "",
+      attackBonus: item.attackBonus ?? "",
+      damageType: item.damageType ?? "",
       slot: item.slot ?? "",
       requiresAttunement: Boolean(item.requiresAttunement),
       isQuestRelic: Boolean(item.isQuestRelic),
@@ -927,6 +1005,8 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
             weight,
             value: draft.value.trim() || undefined,
             stat: draft.stat.trim() || undefined,
+            attackBonus: draft.attackBonus.trim() || undefined,
+            damageType: draft.damageType.trim() || undefined,
             slot: draft.slot.trim() || undefined,
             requiresAttunement: draft.requiresAttunement || undefined,
             isQuestRelic: draft.isQuestRelic || undefined,
@@ -952,6 +1032,8 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
             weight,
             value: draft.value.trim() || undefined,
             stat: draft.stat.trim() || undefined,
+            attackBonus: draft.attackBonus.trim() || undefined,
+            damageType: draft.damageType.trim() || undefined,
             slot: draft.slot.trim() || undefined,
             equipped: false,
             requiresAttunement: draft.requiresAttunement || undefined,
@@ -1307,6 +1389,10 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                   const artUrl = resolveItemArt(item);
                   const slotLabel =
                     item.slot || t(`backpack.cat.${item.category}`);
+                  const weaponStats = resolveWeaponCombatStats(
+                    item,
+                    sheetCombatProfile
+                  );
                   return (
                     <button
                       key={item.id}
@@ -1347,7 +1433,18 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                         </span>
                       </span>
                       <span className="rvh-bp-eq-stat">
-                        {item.stat ? (
+                        {weaponStats ? (
+                          <span className="rvh-bp-eq-weapon-pair">
+                            {weaponStats.attackBonusText && (
+                              <span className="rvh-bp-eq-hit">
+                                {weaponStats.attackBonusText}
+                              </span>
+                            )}
+                            {weaponStats.damageFormula && (
+                              <span>{weaponStats.damageFormula}</span>
+                            )}
+                          </span>
+                        ) : item.stat ? (
                           <span>{item.stat}</span>
                         ) : item.isQuestRelic || item.origin === "campaign" ? (
                           <IconCrown size={13} />
@@ -1957,13 +2054,116 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                   </div>
                 </div>
 
-                {/* Mechanical Stats Row */}
+                {/* Mechanical Stats Row (with Roll20 Copy Chips for Weapons) */}
                 <div className="rvh-bp-inspector-stats">
-                  {selectedItem.stat && (
-                    <span className="rvh-bp-stat-chip rvh-bp-stat-chip--accent">
-                      {selectedItem.stat}
-                    </span>
-                  )}
+                  {(() => {
+                    const weaponStats = resolveWeaponCombatStats(
+                      selectedItem,
+                      sheetCombatProfile
+                    );
+                    if (weaponStats) {
+                      const hitKey = `bp-hit-${selectedItem.id}`;
+                      const dmgKey = `bp-dmg-${selectedItem.id}`;
+                      const critKey = `bp-crit-${selectedItem.id}`;
+                      return (
+                        <>
+                          {weaponStats.attackBonusText &&
+                            weaponStats.rollAttack && (
+                              <button
+                                type="button"
+                                className={
+                                  copiedRollKey === hitKey
+                                    ? "rvh-bp-stat-chip rvh-bp-roll-chip rvh-bp-roll-chip--hit rvh-bp-roll-chip--copied"
+                                    : "rvh-bp-stat-chip rvh-bp-roll-chip rvh-bp-roll-chip--hit"
+                                }
+                                onClick={() =>
+                                  copyRollFormula(
+                                    weaponStats.rollAttack!,
+                                    hitKey
+                                  )
+                                }
+                                title={t("combat.roll.copyAttackTitle", {
+                                  cmd: weaponStats.rollAttack,
+                                })}
+                              >
+                                {copiedRollKey === hitKey ? (
+                                  <IconCheck size={11} />
+                                ) : (
+                                  <IconCopy size={11} />
+                                )}
+                                <span>
+                                  {t("combat.roll.hit")}{" "}
+                                  {weaponStats.attackBonusText}
+                                </span>
+                              </button>
+                            )}
+                          {weaponStats.damageFormula &&
+                            weaponStats.rollDamage && (
+                              <button
+                                type="button"
+                                className={
+                                  copiedRollKey === dmgKey
+                                    ? "rvh-bp-stat-chip rvh-bp-roll-chip rvh-bp-roll-chip--dmg rvh-bp-roll-chip--copied"
+                                    : "rvh-bp-stat-chip rvh-bp-roll-chip rvh-bp-roll-chip--dmg"
+                                }
+                                onClick={() =>
+                                  copyRollFormula(
+                                    weaponStats.rollDamage!,
+                                    dmgKey
+                                  )
+                                }
+                                title={t("combat.roll.copyDamageTitle", {
+                                  cmd: weaponStats.rollDamage,
+                                })}
+                              >
+                                {copiedRollKey === dmgKey ? (
+                                  <IconCheck size={11} />
+                                ) : (
+                                  <IconCopy size={11} />
+                                )}
+                                <span>
+                                  {weaponStats.damageFormula}
+                                  {weaponStats.damageType
+                                    ? ` · ${weaponStats.damageType}`
+                                    : ""}
+                                </span>
+                              </button>
+                            )}
+                          {weaponStats.rollCrit && (
+                            <button
+                              type="button"
+                              className={
+                                copiedRollKey === critKey
+                                  ? "rvh-bp-stat-chip rvh-bp-roll-chip rvh-bp-roll-chip--copied"
+                                  : "rvh-bp-stat-chip rvh-bp-roll-chip"
+                              }
+                              onClick={() =>
+                                copyRollFormula(
+                                  weaponStats.rollCrit!,
+                                  critKey
+                                )
+                              }
+                              title={t("combat.roll.copyCritTitle", {
+                                cmd: weaponStats.rollCrit,
+                              })}
+                            >
+                              {copiedRollKey === critKey ? (
+                                <IconCheck size={11} />
+                              ) : (
+                                <IconCopy size={11} />
+                              )}
+                              <span>{t("combat.roll.crit")}</span>
+                            </button>
+                          )}
+                        </>
+                      );
+                    }
+                    return selectedItem.stat ? (
+                      <span className="rvh-bp-stat-chip rvh-bp-stat-chip--accent">
+                        {selectedItem.stat}
+                      </span>
+                    ) : null;
+                  })()}
                   <span className="rvh-bp-stat-chip">
                     {selectedItem.weight} {state.weightUnit}
                   </span>
@@ -2554,6 +2754,46 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                       placeholder="+2 CA / 1d8"
                     />
                   </label>
+
+                  {draft.category === "weapon" && (
+                    <>
+                      <label className="rvh-bp-form-field">
+                        <span>{t("backpack.editor.fieldAttackBonus")}</span>
+                        <input
+                          type="text"
+                          className="rvh-input"
+                          value={draft.attackBonus}
+                          onChange={(e) =>
+                            setDraft((d) => ({
+                              ...d,
+                              attackBonus: e.target.value,
+                            }))
+                          }
+                          placeholder={t(
+                            "backpack.editor.fieldAttackBonusPlaceholder"
+                          )}
+                        />
+                      </label>
+
+                      <label className="rvh-bp-form-field">
+                        <span>{t("backpack.editor.fieldDamageType")}</span>
+                        <input
+                          type="text"
+                          className="rvh-input"
+                          value={draft.damageType}
+                          onChange={(e) =>
+                            setDraft((d) => ({
+                              ...d,
+                              damageType: e.target.value,
+                            }))
+                          }
+                          placeholder={t(
+                            "backpack.editor.fieldDamageTypePlaceholder"
+                          )}
+                        />
+                      </label>
+                    </>
+                  )}
 
                   <label className="rvh-bp-form-field">
                     <span>{t("backpack.editor.fieldSlot")}</span>
