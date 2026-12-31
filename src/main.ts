@@ -82,6 +82,10 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
   index: VaultIndex = createEmptyIndex();
 
   private listeners = new Set<() => void>();
+  private ttrpgStateListeners = new Set<
+    (sheetPath: string, sourceId: string) => void
+  >();
+  private ttrpgNotifyTimers = new Map<string, number>();
   private refreshTimer: number | null = null;
   private hydrateTimers: number[] = [];
 
@@ -309,13 +313,42 @@ export default class RpgVaultHubPlugin extends Plugin implements HubViewHost {
       window.clearTimeout(id);
     }
     this.hydrateTimers = [];
+    for (const timer of this.ttrpgNotifyTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    this.ttrpgNotifyTimers.clear();
     this.listeners.clear();
+    this.ttrpgStateListeners.clear();
   }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  }
+
+  notifyTtrpgStateChanged(sheetPath: string, sourceId: string): void {
+    if (!sheetPath) return;
+    const prev = this.ttrpgNotifyTimers.get(sheetPath);
+    if (prev !== undefined) {
+      window.clearTimeout(prev);
+    }
+    const timer = window.setTimeout(() => {
+      this.ttrpgNotifyTimers.delete(sheetPath);
+      for (const listener of this.ttrpgStateListeners) {
+        listener(sheetPath, sourceId);
+      }
+    }, 90);
+    this.ttrpgNotifyTimers.set(sheetPath, timer);
+  }
+
+  subscribeTtrpgState(
+    listener: (sheetPath: string, sourceId: string) => void
+  ): () => void {
+    this.ttrpgStateListeners.add(listener);
+    return () => {
+      this.ttrpgStateListeners.delete(listener);
     };
   }
 

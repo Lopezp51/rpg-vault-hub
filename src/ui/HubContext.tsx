@@ -45,6 +45,10 @@ export interface HubPluginApi {
   openImageOrganizerModal: (campaignSlug?: string) => void;
   openNotebookLmModal: (campaignSlug?: string) => void;
   openBackpackModal: (pcPath?: string) => void;
+  notifyTtrpgStateChanged: (sheetPath: string, sourceId: string) => void;
+  subscribeTtrpgState: (
+    listener: (sheetPath: string, sourceId: string) => void
+  ) => () => void;
 }
 
 export interface HubContextValue {
