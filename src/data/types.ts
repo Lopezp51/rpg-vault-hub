@@ -374,6 +374,7 @@ export interface ItemRecord extends BaseEntityRecord {
   rarity?: string;
   category?: string;
   weight?: number;
+  weightUnit?: WeightUnit;
   value?: string;
   stat?: string;
   slot?: string;

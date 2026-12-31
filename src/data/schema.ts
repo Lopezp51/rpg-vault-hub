@@ -22,6 +22,7 @@ import type {
   NpcStatus,
   PcRecord,
   SessionRecord,
+  WeightUnit,
 } from "./types";
 
 export interface RawNoteInput {
@@ -143,6 +144,9 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   "raridade",
   "weight",
   "peso",
+  "weight_unit",
+  "unidade_peso",
+  "unidade de peso",
   "value",
   "valor",
   "price",
@@ -319,6 +323,69 @@ export function cleanImageRef(raw: string): string | undefined {
 }
 
 const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|svg|avif|bmp)(\?.*)?$/i;
+
+export function parseWeightUnit(raw: unknown): WeightUnit | undefined {
+  if (typeof raw !== "string") return undefined;
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return undefined;
+  if (/^(kg|kgs|kilo|kilos|quilo|quilos|kilograma|kilogramas|quilograma|quilogramas)$/.test(cleaned)) {
+    return "kg";
+  }
+  if (/^(lb|lbs|libra|libras|pound|pounds)$/.test(cleaned)) {
+    return "lb";
+  }
+  return undefined;
+}
+
+/**
+ * Parses a frontmatter `weight`/`peso` value that may be either a bare number
+ * (optionally paired with `weight_unit`/`unidade_peso`) or a string containing
+ * an embedded unit such as `"6 lb"`, `"2,5 kg"`, `"500 g"`, or `"1.5 lbs"`.
+ * Grams (`g`/`gr`/`gramas`) are automatically normalized to kilograms (`kg`).
+ */
+export function parseWeightField(
+  rawWeight: unknown,
+  rawUnit?: unknown
+): { weight?: number; weightUnit?: WeightUnit } {
+  const explicitUnit = parseWeightUnit(rawUnit);
+
+  if (typeof rawWeight === "number") {
+    if (!Number.isFinite(rawWeight) || rawWeight < 0) return {};
+    return {
+      weight: Math.round(rawWeight * 100) / 100,
+      weightUnit: explicitUnit,
+    };
+  }
+
+  if (typeof rawWeight !== "string") return {};
+  const trimmed = rawWeight.trim();
+  if (!trimmed) return {};
+
+  const match = trimmed.match(/^([+-]?\d+(?:[.,]\d+)?)\s*([a-zA-ZÀ-ÿ.]*)$/);
+  if (!match) {
+    const fallback = asNumber(trimmed);
+    return fallback !== undefined && fallback >= 0
+      ? { weight: Math.round(fallback * 100) / 100, weightUnit: explicitUnit }
+      : {};
+  }
+
+  const numeric = Number(match[1].replace(",", "."));
+  if (!Number.isFinite(numeric) || numeric < 0) return {};
+
+  const suffix = (match[2] ?? "").replace(/\.+$/, "").trim().toLowerCase();
+  if (/^(g|gr|grama|gramas|gram|grams)$/.test(suffix)) {
+    return {
+      weight: Math.round((numeric / 1000) * 1000) / 1000,
+      weightUnit: "kg",
+    };
+  }
+
+  const inlineUnit = parseWeightUnit(suffix);
+  return {
+    weight: Math.round(numeric * 100) / 100,
+    weightUnit: inlineUnit ?? explicitUnit,
+  };
+}
 
 export function extractImagesFromBody(body: string): string[] {
   const images: string[] = [];
@@ -1030,13 +1097,18 @@ export function parseEntityFromNote(input: RawNoteInput): AnyEntityRecord | null
           : rawReset === "manual"
           ? "manual"
           : undefined;
+      const parsedWeight = parseWeightField(
+        getField(fm, ["weight", "peso"]),
+        getField(fm, ["weight_unit", "unidade_peso", "unidade de peso"])
+      );
       const record: ItemRecord = {
         ...base,
         type: "item",
         holder: rawHolder ? stripWikilink(rawHolder) : undefined,
         rarity: asString(getField(fm, ["rarity", "raridade"])),
         category: asString(getField(fm, ["category", "categoria"])),
-        weight: asNumber(getField(fm, ["weight", "peso"])),
+        weight: parsedWeight.weight,
+        weightUnit: parsedWeight.weightUnit,
         value: asString(getField(fm, ["value", "valor", "price", "preco", "preço"])),
         stat: asString(getField(fm, ["stat", "bonus", "bônus"])),
         slot: asString(getField(fm, ["slot", "espaco", "espaço"])),

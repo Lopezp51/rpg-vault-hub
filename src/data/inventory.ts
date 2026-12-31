@@ -1,4 +1,11 @@
-import { normalizeEntityName, normalizeKey, slugify } from "./schema";
+import {
+  normalizeEntityName,
+  normalizeKey,
+  parseWeightField,
+  parseWeightUnit,
+  slugify,
+} from "./schema";
+export { parseWeightField, parseWeightUnit };
 import type {
   BackpackItemEntry,
   CharacterBackpackState,
@@ -22,9 +29,54 @@ export type InventoryCategoryFilter =
 
 export type InventorySortBy = "type" | "name" | "weight" | "rarity" | "value";
 
+export const LB_TO_KG = 0.45359237;
+export const DEFAULT_WEIGHT_UNIT: WeightUnit = "kg";
 export const DEFAULT_CARRY_CAPACITY_LB = 120;
 export const DEFAULT_CARRY_CAPACITY_KG = 60;
 export const DEFAULT_ATTUNEMENT_MAX = 3;
+
+export function convertWeight(
+  weight: number,
+  fromUnit: WeightUnit,
+  toUnit: WeightUnit
+): number {
+  if (!Number.isFinite(weight) || weight <= 0) return 0;
+  if (fromUnit === toUnit) return Math.round(weight * 100) / 100;
+  const converted = fromUnit === "lb" ? weight * LB_TO_KG : weight / LB_TO_KG;
+  return Math.round(converted * 100) / 100;
+}
+
+export function resolveItemWeightInUnit(
+  weight: number | undefined,
+  sourceUnit: WeightUnit | undefined,
+  targetUnit: WeightUnit
+): number {
+  if (weight === undefined || !Number.isFinite(weight) || weight <= 0) return 0;
+  return convertWeight(weight, sourceUnit ?? targetUnit, targetUnit);
+}
+
+export function convertBackpackWeightUnit(
+  state: CharacterBackpackState,
+  targetUnit: WeightUnit
+): CharacterBackpackState {
+  if (state.weightUnit === targetUnit) return state;
+  const fromUnit = state.weightUnit;
+  const roundCap = (val: number) =>
+    Math.max(1, Math.round(convertWeight(val, fromUnit, targetUnit) * 10) / 10);
+
+  return {
+    ...state,
+    weightUnit: targetUnit,
+    carryCapacity: roundCap(state.carryCapacity),
+    containers: state.containers.map((c) =>
+      c.capacity !== undefined ? { ...c, capacity: roundCap(c.capacity) } : c
+    ),
+    items: state.items.map((item) => ({
+      ...item,
+      weight: convertWeight(item.weight, fromUnit, targetUnit),
+    })),
+  };
+}
 
 export const RARITY_ORDER: Record<ItemRarity, number> = {
   common: 0,
@@ -370,7 +422,7 @@ function normalizeItemEntry(
 
 export function normalizeBackpackState(
   raw: unknown,
-  fallbackUnit: WeightUnit = "lb"
+  fallbackUnit: WeightUnit = DEFAULT_WEIGHT_UNIT
 ): CharacterBackpackState {
   const rec =
     raw && typeof raw === "object" && !Array.isArray(raw)
@@ -532,12 +584,17 @@ export function resolveBackpackItems(
       const linkedRarity = linked.rarity
         ? normalizeItemRarity(linked.rarity)
         : entry.rarity;
+      const linkedWeight = resolveItemWeightInUnit(
+        linked.weight,
+        linked.weightUnit,
+        state.weightUnit
+      );
       resolved.push({
         ...entry,
         name: entry.name || linked.title,
         category: entry.category !== "gear" ? entry.category : linkedCategory,
         rarity: entry.rarity !== "common" ? entry.rarity : linkedRarity,
-        weight: entry.weight > 0 ? entry.weight : linked.weight ?? 0,
+        weight: entry.weight > 0 ? entry.weight : linkedWeight,
         value: entry.value ?? linked.value,
         stat: entry.stat ?? linked.stat,
         slot: entry.slot ?? linked.slot,
@@ -582,7 +639,11 @@ export function resolveBackpackItems(
         category: normalizeItemCategory(itemRec.category),
         rarity: normalizeItemRarity(itemRec.rarity),
         quantity: 1,
-        weight: itemRec.weight ?? 0,
+        weight: resolveItemWeightInUnit(
+          itemRec.weight,
+          itemRec.weightUnit,
+          state.weightUnit
+        ),
         value: itemRec.value,
         stat: itemRec.stat,
         slot: itemRec.slot,
@@ -784,7 +845,7 @@ export function filterAndSortInventoryItems(
 export function buildStarterBackpackFromSheet(
   sheetFrontmatter: Record<string, unknown> | undefined,
   sheetBody: string,
-  weightUnit: WeightUnit = "lb"
+  weightUnit: WeightUnit = DEFAULT_WEIGHT_UNIT
 ): CharacterBackpackState {
   const containers = createDefaultContainers();
   const items: BackpackItemEntry[] = [];

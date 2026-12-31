@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: HubSettings = {
   pinnedChronicleSlug: undefined,
   pinnedSheetPcPath: undefined,
   sheetPortraitStyle: "compact",
-  weightUnit: "lb",
+  weightUnit: "kg",
 };
 
 function isLanguage(value: unknown): value is LanguageSetting {
