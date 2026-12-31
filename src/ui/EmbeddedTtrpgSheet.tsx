@@ -3,7 +3,6 @@ import {
   Component,
   MarkdownRenderer,
   type App,
-  type TAbstractFile,
   type TFile,
 } from "obsidian";
 import type { SheetPortraitStyle } from "../data/types";
@@ -67,7 +66,16 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
   openNoteLabel,
   onOpenSheetNote,
 }) => {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const slot0Ref = useRef<HTMLDivElement | null>(null);
+  const slot1Ref = useRef<HTMLDivElement | null>(null);
+  const activeSlotRef = useRef<0 | 1>(0);
+  const activeChildRef = useRef<Component | null>(null);
+  const mountedPathRef = useRef<string | null>(null);
+  const lastRawRef = useRef<string | null>(null);
+  const lastRefreshNonceRef = useRef<number>(refreshNonce);
+  const renderSeqRef = useRef<number>(0);
+
+  const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
   const [mounting, setMounting] = useState<boolean>(true);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [fileRevision, setFileRevision] = useState<number>(0);
@@ -84,7 +92,10 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
   const activePortraitSrc =
     portraitCount > 0 ? hero?.images[safePortraitIdx] : undefined;
 
-  // Live reload when the underlying sheet Markdown note is modified externally
+  // Live reload when the underlying sheet Markdown note metadata/content changes.
+  // Subscribing only to `metadataCache.changed` guarantees frontmatter values
+  // (e.g. {{ frontmatter.ouro }}) are already fresh and avoids double-reloading
+  // after `vault.modify`.
   useEffect(() => {
     let debounceTimer: number | null = null;
     const scheduleReload = () => {
@@ -97,11 +108,6 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
       }, 220);
     };
 
-    const modifyRef = app.vault.on("modify", (file: TAbstractFile) => {
-      if (file.path === sheetPath) {
-        scheduleReload();
-      }
-    });
     const metaRef = app.metadataCache.on("changed", (file: TFile) => {
       if (file.path === sheetPath) {
         scheduleReload();
@@ -112,22 +118,53 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
       if (debounceTimer !== null) {
         window.clearTimeout(debounceTimer);
       }
-      app.vault.offref(modifyRef);
       app.metadataCache.offref(metaRef);
     };
   }, [app, sheetPath]);
 
+  // Clean up any active MarkdownRenderer child strictly on full unmount
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
+    return () => {
+      renderSeqRef.current += 1;
+      activeChildRef.current?.unload();
+      activeChildRef.current = null;
+      slot0Ref.current?.replaceChildren();
+      slot1Ref.current?.replaceChildren();
+    };
+  }, []);
 
-    let cancelled = false;
-    const child = new Component();
-    child.load();
+  // Double-buffered seamless rendering: on live refreshes of the same sheetPath,
+  // renders into the hidden sibling buffer and swaps atomically after paint so
+  // the sheet NEVER flashes blank or jumps scroll.
+  useEffect(() => {
+    const slot0 = slot0Ref.current;
+    const slot1 = slot1Ref.current;
+    if (!slot0 || !slot1) return;
 
-    setMounting(true);
+    const seq = ++renderSeqRef.current;
+    const isPathSwitch = mountedPathRef.current !== sheetPath;
+    const isManualRefresh = lastRefreshNonceRef.current !== refreshNonce;
+    lastRefreshNonceRef.current = refreshNonce;
+
+    if (isPathSwitch) {
+      activeChildRef.current?.unload();
+      activeChildRef.current = null;
+      slot0.replaceChildren();
+      slot1.replaceChildren();
+      slot0.classList.remove("rvh-ttrpg-sheet-host--staging");
+      slot1.classList.add("rvh-ttrpg-sheet-host--staging");
+      activeSlotRef.current = 0;
+      setActiveSlot(0);
+      mountedPathRef.current = sheetPath;
+      lastRawRef.current = null;
+      setMounting(true);
+    }
+
     setRenderError(null);
-    host.replaceChildren();
+
+    const nextChild = new Component();
+    nextChild.load();
+    let committed = false;
 
     const mountSheet = async (): Promise<void> => {
       try {
@@ -136,17 +173,57 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
           throw new Error(sheetPath);
         }
         const raw = await app.vault.cachedRead(abstract as TFile);
-        const body = stripFrontmatter(raw).trim();
-        if (cancelled) return;
+        if (seq !== renderSeqRef.current) return;
 
-        await MarkdownRenderer.render(app, body, host, sheetPath, child);
-        if (!cancelled) {
-          setMounting(false);
+        // Skip redundant re-render if raw content is unchanged and not a manual refresh
+        if (!isPathSwitch && !isManualRefresh && lastRawRef.current === raw) {
+          nextChild.unload();
+          return;
         }
+
+        const body = stripFrontmatter(raw).trim();
+        const prevSlot = activeSlotRef.current;
+        const targetSlot: 0 | 1 = isPathSwitch ? 0 : prevSlot === 0 ? 1 : 0;
+        const targetEl = targetSlot === 0 ? slot0 : slot1;
+        const prevEl = targetSlot === 0 ? slot1 : slot0;
+
+        targetEl.replaceChildren();
+        await MarkdownRenderer.render(app, body, targetEl, sheetPath, nextChild);
+        if (seq !== renderSeqRef.current) return;
+
+        // Wait two frames so TTRPG UI Toolkit widgets finish mounting inside the staging slot
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+        if (seq !== renderSeqRef.current) return;
+
+        // Atomic swap: reveal the fully rendered buffer before retiring the old one
+        const oldChild = activeChildRef.current;
+        targetEl.classList.remove("rvh-ttrpg-sheet-host--staging");
+        if (targetEl !== prevEl) {
+          prevEl.classList.add("rvh-ttrpg-sheet-host--staging");
+        }
+        activeSlotRef.current = targetSlot;
+        setActiveSlot(targetSlot);
+        activeChildRef.current = nextChild;
+        lastRawRef.current = raw;
+        committed = true;
+
+        oldChild?.unload();
+        if (targetEl !== prevEl) {
+          prevEl.replaceChildren();
+        }
+        setMounting(false);
       } catch (err) {
-        if (!cancelled) {
+        if (seq === renderSeqRef.current) {
           setMounting(false);
           setRenderError(err instanceof Error ? err.message : errorLabel);
+        }
+      } finally {
+        if (!committed) {
+          nextChild.unload();
         }
       }
     };
@@ -154,9 +231,11 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
     void mountSheet();
 
     return () => {
-      cancelled = true;
-      child.unload();
-      host.replaceChildren();
+      // Only cancel an in-flight render; keep the currently visible buffer alive!
+      if (!committed) {
+        renderSeqRef.current += 1;
+        nextChild.unload();
+      }
     };
   }, [app, sheetPath, refreshNonce, fileRevision, errorLabel]);
 
@@ -400,14 +479,30 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
           {errorLabel}: {renderError}
         </div>
       )}
-      <div
-        ref={hostRef}
-        className={
-          hasHeroBanner
-            ? "rvh-ttrpg-sheet-host rvh-ttrpg-sheet-host--has-hero markdown-rendered"
-            : "rvh-ttrpg-sheet-host markdown-rendered"
-        }
-      />
+      <div className="rvh-ttrpg-sheet-stage">
+        <div
+          ref={slot0Ref}
+          className={[
+            "rvh-ttrpg-sheet-host",
+            hasHeroBanner ? "rvh-ttrpg-sheet-host--has-hero" : "",
+            activeSlot !== 0 ? "rvh-ttrpg-sheet-host--staging" : "",
+            "markdown-rendered",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        />
+        <div
+          ref={slot1Ref}
+          className={[
+            "rvh-ttrpg-sheet-host",
+            hasHeroBanner ? "rvh-ttrpg-sheet-host--has-hero" : "",
+            activeSlot !== 1 ? "rvh-ttrpg-sheet-host--staging" : "",
+            "markdown-rendered",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        />
+      </div>
     </div>
   );
 };

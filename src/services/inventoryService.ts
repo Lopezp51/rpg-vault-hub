@@ -68,7 +68,7 @@ export interface LoadedBackpackResult {
 export async function loadCharacterBackpack(
   app: App,
   pc: PcRecord,
-  defaultUnit: WeightUnit = "lb"
+  defaultUnit: WeightUnit = "kg"
 ): Promise<LoadedBackpackResult> {
   const notePath = resolveBackpackNoteTargetPath(pc);
   const existingFile = app.vault.getAbstractFileByPath(notePath);
@@ -169,6 +169,31 @@ export async function syncCurrencyToSheetNote(
   const sf = app.vault.getAbstractFileByPath(pc.sheetNotePath);
   if (!(sf instanceof TFile)) return;
 
+  // Skip touching Ficha.md if frontmatter currency is already identical
+  const cachedFm = app.metadataCache.getFileCache(sf)?.frontmatter as
+    | Record<string, unknown>
+    | undefined;
+  if (cachedFm) {
+    const cachedUsesEn =
+      cachedFm.platina === undefined &&
+      cachedFm.ouro === undefined &&
+      cachedFm.prata === undefined &&
+      cachedFm.cobre === undefined &&
+      (cachedFm.gp !== undefined ||
+        cachedFm.sp !== undefined ||
+        cachedFm.cp !== undefined);
+    const same = cachedUsesEn
+      ? cachedFm.pp === currency.pl &&
+        cachedFm.gp === currency.po &&
+        cachedFm.sp === currency.pp &&
+        cachedFm.cp === currency.pc
+      : cachedFm.platina === currency.pl &&
+        cachedFm.ouro === currency.po &&
+        cachedFm.prata === currency.pp &&
+        cachedFm.cobre === currency.pc;
+    if (same) return;
+  }
+
   await app.fileManager.processFrontMatter(
     sf,
     (fm: Record<string, unknown>) => {
@@ -199,6 +224,7 @@ export interface CreateVaultItemNoteParams {
   settings: HubSettings;
   campaign?: CampaignRecord;
   holderName?: string;
+  weightUnit?: WeightUnit;
   item: Pick<
     BackpackItemEntry,
     | "name"
@@ -255,7 +281,10 @@ export async function createVaultItemNoteFromBackpack(
   if (scope === "campaign" && holderName) {
     fm.holder = toWikilink(holderName);
   }
-  if (item.weight > 0) fm.weight = item.weight;
+  if (item.weight > 0) {
+    fm.weight = item.weight;
+    fm.weight_unit = params.weightUnit ?? settings.weightUnit ?? "kg";
+  }
   if (item.value) fm.value = item.value;
   if (item.stat) fm.stat = item.stat;
   if (item.slot) fm.slot = item.slot;
