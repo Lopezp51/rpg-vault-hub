@@ -14,6 +14,12 @@
 - [x] **Fixar padrão & leitura contínua:**
   - Suportar `pinnedChronicleTarget` para fixar tanto uma Crônica de Campanha quanto um Livro de Personagem, com tipografia literária, paginação fluida e datas no formato brasileiro (`DD/MM/YYYY` em `pt-BR`).
 
+### Mochila & Inventário de Personagens (v2 — 3 Colunas Táticas + 3 Camadas)
+- [x] **Modal de Mochila v2 (`BackpackModal`):** 3 colunas táticas (`Equipado + Sintonização` | `Contêineres físicos + Filtros + Grade/Lista` | `Cartão de Inspeção Editorial`) com responsividade para split pane e mobile.
+- [x] **3 camadas de itens sem duplicação:** `Suplementos/Itens/` (Compêndio Global compartilhado entre campanhas), `Campanhas/.../Itens/` (Relíquias da Campanha com auto-vínculo por `holder`) e `Mochila.md` (itens rápidos/consumíveis + overrides por personagem).
+- [x] **Bolsa de Moedas sincronizada (`PL/PO/PP/PC`):** popover de transação com `- / +` por moeda, `+ Saque`, `- Gasto` com troco automático, `Otimizar Troco` e sincronização bidirecional com `Ficha.md`.
+- [x] **Pré-pronto para mídia animada:** suporte a imagens estáticas, **GIFs** e loops **`.mp4`/`.webm`** nos cards, soquetes de sintonização e quadro 16:10 do Inspetor.
+
 ### Guia de Voz & Estilo Literário por Personagem (`writing_style`)
 - [ ] **Perfil de voz no frontmatter (`writing_style` / guia de voz):**
   - Permitir definir um estilo de escrita/voz próprio para cada **Campanha** (narrador coletivo da saga) e para cada **Personagem** (ex.: Breu direto e simples; Dolar analítico e técnico como uma máquina; Cassandra solene e reflexiva).

@@ -196,6 +196,7 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
                   key={activePortraitSrc}
                   src={activePortraitSrc}
                   className="rvh-sheet-hero-img rvh-sheet-hero-video"
+                  preload="auto"
                   autoPlay
                   loop
                   muted
@@ -299,6 +300,7 @@ export const EmbeddedTtrpgSheet: React.FC<EmbeddedTtrpgSheetProps> = ({
                 key={activePortraitSrc}
                 src={activePortraitSrc}
                 className="rvh-sheet-hero-img rvh-sheet-hero-video"
+                preload="auto"
                 autoPlay
                 loop
                 muted

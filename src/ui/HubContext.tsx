@@ -44,6 +44,7 @@ export interface HubPluginApi {
   openCreateEntityModal: (defaultType?: EntityType, campaignSlug?: string) => void;
   openImageOrganizerModal: (campaignSlug?: string) => void;
   openNotebookLmModal: (campaignSlug?: string) => void;
+  openBackpackModal: (pcPath?: string) => void;
 }
 
 export interface HubContextValue {

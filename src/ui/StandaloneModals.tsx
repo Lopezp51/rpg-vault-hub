@@ -8,6 +8,7 @@ import {
   type TranslationKey,
 } from "../i18n/index";
 import { resolveVaultImageSrc } from "../services/vaultScanner";
+import { BackpackModal } from "./BackpackModal";
 import { CreateEntityModal } from "./CreateEntityModal";
 import {
   HubProvider,
@@ -20,7 +21,8 @@ import { NotebookLmModal } from "./NotebookLmModal";
 export type StandaloneModalKind =
   | { kind: "create"; defaultType?: EntityType; campaignSlug?: string }
   | { kind: "image-organizer"; campaignSlug?: string }
-  | { kind: "notebooklm"; campaignSlug?: string };
+  | { kind: "notebooklm"; campaignSlug?: string }
+  | { kind: "backpack"; pcPath?: string; campaignSlug?: string };
 
 interface StandaloneModalBridgeProps {
   app: App;
@@ -157,19 +159,52 @@ const StandaloneModalBridge: React.FC<StandaloneModalBridgeProps> = ({
     return index.campaigns[0];
   }, [spec.campaignSlug, settings.lastActiveCampaignSlug, index.campaigns]);
 
+  const resolvedPc = useMemo(() => {
+    if (spec.kind !== "backpack") return undefined;
+    if (spec.pcPath) {
+      const exact = index.pcs.find((p) => p.path === spec.pcPath);
+      if (exact) return exact;
+    }
+    return (
+      index.pcs.find(
+        (p) => p.isMine && resolvedCampaign && p.campaignSlug === resolvedCampaign.slug
+      ) ?? index.pcs.find((p) => p.isMine)
+    );
+  }, [spec, index.pcs, resolvedCampaign]);
+
+  const resolvedPcCampaign = useMemo(() => {
+    if (resolvedPc?.campaignSlug) {
+      return (
+        index.campaigns.find((c) => c.slug === resolvedPc.campaignSlug) ??
+        resolvedCampaign
+      );
+    }
+    return resolvedCampaign;
+  }, [resolvedPc, index.campaigns, resolvedCampaign]);
+
   const rootClasses = [
     "rvh-root",
     "rvh-standalone-modal-root",
+    spec.kind === "backpack" ? "rvh-standalone-modal-root--backpack" : "",
     settings.themePreset === "parchment"
       ? "rvh-theme-parchment"
       : "rvh-theme-native",
     isDark ? "rvh-dark" : "rvh-light",
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <HubProvider value={contextValue}>
       <div className={rootClasses}>
-        {spec.kind === "create" ? (
+        {spec.kind === "backpack" && resolvedPc ? (
+          <BackpackModal
+            pc={resolvedPc}
+            campaign={resolvedPcCampaign}
+            embedded
+            onClose={onClose}
+          />
+        ) : spec.kind === "create" ? (
           <CreateEntityModal
             campaign={resolvedCampaign}
             initialType={spec.defaultType}
@@ -207,6 +242,11 @@ export class RpgStandaloneModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("rvh-obsidian-modal");
+    if (this.spec.kind === "backpack") {
+      this.modalEl.addClass("rvh-obsidian-modal--backpack");
+      this.modalEl.style.setProperty("width", "min(1180px, 94vw)", "important");
+      this.modalEl.style.setProperty("max-width", "94vw", "important");
+    }
     this.modalEl
       .querySelectorAll(".modal-close-button, .modal-header-button, .modal-header")
       .forEach((el) => {

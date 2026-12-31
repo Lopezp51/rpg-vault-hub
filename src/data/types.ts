@@ -84,6 +84,84 @@ export interface GrimoireConfig {
   coverImageShowFittings?: boolean;
 }
 
+export type ItemRarity =
+  | "common"
+  | "uncommon"
+  | "rare"
+  | "very-rare"
+  | "legendary"
+  | "artifact";
+
+export type InventoryItemCategory =
+  | "weapon"
+  | "armor"
+  | "shield"
+  | "consumable"
+  | "magic"
+  | "treasure"
+  | "gear"
+  | "quest";
+
+export type InventoryItemOrigin = "compendium" | "campaign" | "quick";
+
+export type WeightUnit = "lb" | "kg";
+
+export interface CurrencyPouch {
+  pl: number;
+  po: number;
+  pp: number;
+  pc: number;
+}
+
+export interface InventoryContainer {
+  id: string;
+  name: string;
+  kind: "backpack" | "mount" | "bag-of-holding" | "stash";
+  capacity?: number;
+  countsTowardCarry: boolean;
+}
+
+export interface BackpackItemEntry {
+  id: string;
+  /** Optional vault path to a Compendium (`Suplementos/Itens/`) or Campaign (`Itens/`) note */
+  ref?: string;
+  name: string;
+  category: InventoryItemCategory;
+  rarity: ItemRarity;
+  quantity: number;
+  weight: number;
+  value?: string;
+  stat?: string;
+  slot?: string;
+  equipped: boolean;
+  requiresAttunement?: boolean;
+  attuned?: boolean;
+  isQuestRelic?: boolean;
+  chargesMax?: number;
+  chargesUsed?: number;
+  chargesReset?: "short" | "long" | "dawn" | "manual";
+  containerId: string;
+  image?: string;
+  flavor?: string;
+  description?: string;
+}
+
+export interface CharacterBackpackState {
+  weightUnit: WeightUnit;
+  carryCapacity: number;
+  attunementMax: number;
+  currency: CurrencyPouch;
+  containers: InventoryContainer[];
+  items: BackpackItemEntry[];
+}
+
+export interface ResolvedInventoryItem extends BackpackItemEntry {
+  origin: InventoryItemOrigin;
+  notePath?: string;
+  /** True when auto-linked via `holder` on a campaign Item note without explicit override */
+  autoLinked?: boolean;
+}
+
 export type ThemePreset = "parchment" | "native";
 
 export type SheetPortraitStyle = "banner" | "compact";
@@ -265,6 +343,7 @@ export interface PcRecord extends BaseEntityRecord {
   stats?: Record<string, string | number>;
   sheetNoteRef?: string;
   sheetNotePath?: string;
+  backpackNotePath?: string;
   characterSheet?: string;
   characterId?: string;
   sheetSummary?: Dnd5eSheetSummary;
@@ -294,6 +373,14 @@ export interface ItemRecord extends BaseEntityRecord {
   holder?: string;
   rarity?: string;
   category?: string;
+  weight?: number;
+  value?: string;
+  stat?: string;
+  slot?: string;
+  attunement?: boolean;
+  charges?: number;
+  chargesReset?: "short" | "long" | "dawn" | "manual";
+  isGlobal?: boolean;
 }
 
 export interface MonsterRecord extends BaseEntityRecord {
@@ -370,6 +457,7 @@ export interface HubSettings {
   pinnedChronicleSlug?: string;
   pinnedSheetPcPath?: string;
   sheetPortraitStyle: SheetPortraitStyle;
+  weightUnit: WeightUnit;
 }
 
 export interface DemoSpec {
