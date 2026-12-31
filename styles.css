@@ -12977,6 +12977,26 @@
   display: none;
 }
 
+.rvh-ttrpg-sheet-stage {
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.rvh-ttrpg-sheet-host--staging {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1;
+  overflow: hidden;
+  max-height: 100%;
+}
+
 .rvh-ttrpg-sheet-host {
   width: 100%;
   max-width: 980px;
@@ -14076,10 +14096,12 @@
    ========================================================================== */
 
 .modal-container .modal.rvh-obsidian-modal.rvh-obsidian-modal--backpack {
-  width: min(1180px, 94vw) !important;
-  max-width: 94vw !important;
-  --modal-width: min(1180px, 94vw);
-  --modal-max-width: 94vw;
+  width: min(1740px, 92vw) !important;
+  max-width: 92vw !important;
+  max-height: 90vh !important;
+  --modal-width: min(1740px, 92vw);
+  --modal-max-width: 92vw;
+  --modal-max-height: 90vh;
 }
 
 .modal-container:has(.rvh-obsidian-modal--backpack) .modal-bg {
@@ -14114,7 +14136,7 @@
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: min(760px, 86vh);
+  height: min(1090px, 82vh);
   max-height: 86vh;
   border-radius: 14px;
   background: var(--rvh-bp-surface-deep);
@@ -14178,12 +14200,39 @@
 .rvh-bp-modal select.rvh-bp-sort-select {
   appearance: none;
   -webkit-appearance: none;
+  color-scheme: dark;
   padding-right: 26px !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
   background-position: right 8px center !important;
   background-size: 12px 12px !important;
   cursor: pointer;
+}
+
+.rvh-bp-modal select,
+.rvh-dark select {
+  color-scheme: dark;
+}
+
+.rvh-bp-modal select option,
+.rvh-bp-modal select optgroup,
+.rvh-dark select option,
+.rvh-dark select optgroup {
+  background-color: #161a28 !important;
+  color: #eef2f9 !important;
+}
+
+.rvh-light .rvh-bp-modal select,
+.rvh-light select {
+  color-scheme: light;
+}
+
+.rvh-light .rvh-bp-modal select option,
+.rvh-light .rvh-bp-modal select optgroup,
+.rvh-light select option,
+.rvh-light select optgroup {
+  background-color: var(--rvh-surface) !important;
+  color: var(--rvh-text) !important;
 }
 
 .rvh-bp-modal input::placeholder,
@@ -15135,26 +15184,83 @@
 }
 
 .rvh-bp-sort-wrap {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid var(--rvh-border);
-  background: var(--rvh-bp-card);
-  color: var(--rvh-muted);
   flex-shrink: 0;
 }
 
-.rvh-bp-sort-select {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
+.rvh-root button.rvh-bp-sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--rvh-bp-card);
   color: var(--rvh-text);
   font-size: 12px;
-  padding: 0 4px 0 0;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.rvh-root button.rvh-bp-sort-trigger:hover,
+.rvh-root button.rvh-bp-sort-trigger--open {
+  border-color: var(--rvh-bp-gold-border);
+  background: color-mix(in srgb, var(--rvh-bp-card) 86%, var(--rvh-bp-gold) 14%);
+  color: var(--rvh-heading);
+}
+
+.rvh-bp-sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 152px;
+  z-index: 65;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--rvh-bp-gold-border);
+  background: var(--rvh-bp-panel);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rvh-root button.rvh-bp-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--rvh-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.rvh-root button.rvh-bp-sort-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--rvh-heading);
+}
+
+.rvh-root button.rvh-bp-sort-option--active {
+  background: var(--rvh-bp-gold-soft);
+  color: var(--rvh-bp-gold-bright);
+  font-weight: 700;
+}
+
+.rvh-bp-sort-check {
+  font-size: 11px;
+  color: var(--rvh-bp-gold-bright);
 }
 
 /* Category Filter Pills */
@@ -16102,7 +16208,370 @@
   border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-/* ---------- Responsive Container Breakpoints (Split Pane & Mobile) ---------- */
+/* ---------- Responsive Container Breakpoints (Wide, Split Pane & Mobile) ---------- */
+@container rvh-bp (min-width: 1360px) {
+  .rvh-bp-header {
+    padding: 15px 24px;
+    min-height: 74px;
+    gap: 20px;
+  }
+
+  .rvh-bp-brand-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .rvh-bp-title {
+    font-size: 1.4rem;
+  }
+
+  .rvh-bp-subtitle {
+    font-size: 13px;
+  }
+
+  .rvh-bp-weight-wrap {
+    flex: 0 1 340px;
+  }
+
+  .rvh-bp-weight-label {
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-weight-track {
+    height: 9px;
+  }
+
+  .rvh-root button.rvh-bp-coin-pouch {
+    padding: 8px 16px;
+    gap: 14px;
+  }
+
+  .rvh-bp-coin {
+    font-size: 13.5px;
+    gap: 5px;
+  }
+
+  .rvh-bp-coin span {
+    font-size: 12px;
+  }
+
+  .rvh-bp-coin-dot {
+    width: 10px;
+    height: 10px;
+  }
+
+  .rvh-root button.rvh-bp-close-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .rvh-bp-popover {
+    width: 360px;
+    padding: 18px;
+    gap: 13px;
+  }
+
+  .rvh-bp-weight-popover {
+    width: 280px;
+  }
+
+  .rvh-bp-body {
+    grid-template-columns: 360px minmax(0, 1fr) 442px;
+  }
+
+  /* Column 1: Equipped & Attunement */
+  .rvh-bp-equipped-col {
+    padding: 18px 16px 16px;
+  }
+
+  .rvh-bp-col-head {
+    padding: 0 4px 10px;
+    margin-bottom: 10px;
+  }
+
+  .rvh-bp-col-title,
+  .rvh-bp-col-count {
+    font-size: 12.5px;
+  }
+
+  .rvh-bp-equipped-list {
+    gap: 8px;
+  }
+
+  .rvh-root button.rvh-bp-eq-row {
+    min-height: 64px;
+    padding: 10px 12px 10px 14px;
+    gap: 12px;
+    border-radius: 10px;
+  }
+
+  .rvh-bp-eq-thumb {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+  }
+
+  .rvh-bp-eq-name {
+    font-size: 14px;
+  }
+
+  .rvh-bp-eq-sub {
+    font-size: 12px;
+  }
+
+  .rvh-bp-eq-stat {
+    font-size: 13px;
+  }
+
+  .rvh-bp-attunement-box {
+    margin-top: 16px;
+    padding-top: 14px;
+    gap: 14px;
+  }
+
+  .rvh-bp-attunement-head {
+    font-size: 12px;
+  }
+
+  .rvh-bp-attunement-count {
+    font-size: 13px;
+  }
+
+  .rvh-bp-attunement-sockets {
+    gap: 24px;
+    padding: 10px 0 12px;
+  }
+
+  .rvh-bp-diamond-socket,
+  .rvh-root button.rvh-bp-diamond-socket {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+  }
+
+  /* Column 2: Inventory Stage */
+  .rvh-bp-inventory-col {
+    padding: 18px 24px 14px;
+    gap: 14px;
+  }
+
+  .rvh-bp-toolbar-row {
+    padding-bottom: 10px;
+  }
+
+  .rvh-root button.rvh-bp-cont-tab {
+    font-size: 14px;
+    padding: 8px 13px;
+  }
+
+  .rvh-root button.rvh-bp-cont-add-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .rvh-root .rvh-bp-view-switch button.rvh-seg-btn {
+    font-size: 13px;
+    padding: 6px 12px;
+    gap: 6px;
+  }
+
+  .rvh-root button.rvh-bp-btn-gold,
+  .rvh-root button.rvh-bp-btn-gold-outline {
+    height: 38px;
+    font-size: 13.5px;
+    padding: 0 16px;
+  }
+
+  .rvh-bp-search-box {
+    height: 40px;
+    padding: 0 13px;
+    gap: 9px;
+  }
+
+  .rvh-bp-search-box input {
+    font-size: 13.5px;
+  }
+
+  .rvh-root button.rvh-bp-sort-trigger {
+    height: 40px;
+    padding: 0 14px;
+    font-size: 13px;
+    gap: 8px;
+  }
+
+  .rvh-bp-sort-menu {
+    min-width: 176px;
+  }
+
+  .rvh-root button.rvh-bp-sort-option {
+    padding: 9px 12px;
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-filter-pills {
+    gap: 8px;
+  }
+
+  .rvh-root button.rvh-bp-filter-pill {
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+
+  .rvh-bp-grid {
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    gap: 14px;
+  }
+
+  .rvh-bp-tile {
+    padding: 10px 9px 11px;
+    gap: 8px;
+  }
+
+  .rvh-bp-tile-name {
+    font-size: 13px;
+  }
+
+  .rvh-bp-qty-badge {
+    font-size: 11.5px;
+    padding: 2px 6px;
+  }
+
+  .rvh-bp-list-row {
+    padding: 9px 13px;
+    gap: 12px;
+  }
+
+  .rvh-bp-list-thumb {
+    width: 34px;
+    height: 34px;
+  }
+
+  .rvh-bp-list-name {
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-list-weight {
+    font-size: 12.5px;
+  }
+
+  .rvh-bp-empty-state {
+    font-size: 14.5px;
+    gap: 14px;
+  }
+
+  .rvh-bp-grid-hint {
+    font-size: 12.5px;
+    padding-top: 10px;
+  }
+
+  /* Column 3: Inspector Card */
+  .rvh-bp-inspector-col {
+    padding: 18px 18px 16px 4px;
+  }
+
+  .rvh-bp-inspector-card {
+    padding: 18px 20px 16px;
+    gap: 14px;
+  }
+
+  .rvh-bp-inspector-context {
+    font-size: 11.5px;
+  }
+
+  .rvh-bp-origin-pill {
+    font-size: 11.5px;
+    padding: 3px 9px;
+  }
+
+  .rvh-bp-inspector-art {
+    height: 270px;
+  }
+
+  .rvh-bp-inspector-emblem-stage {
+    height: 190px;
+  }
+
+  .rvh-bp-emblem-stage-icon {
+    transform: scale(1.25);
+  }
+
+  .rvh-bp-inspector-title {
+    font-size: 1.45rem;
+  }
+
+  .rvh-bp-inspector-subrow {
+    font-size: 13px;
+  }
+
+  .rvh-bp-stat-chip {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .rvh-bp-inspector-desc {
+    font-size: 14px;
+    line-height: 1.6;
+    gap: 8px;
+  }
+
+  .rvh-bp-inspector-empty-desc,
+  .rvh-root button.rvh-bp-inline-edit-link {
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-inspector-qty-row {
+    font-size: 13px;
+    padding: 6px 0;
+  }
+
+  .rvh-bp-inspector-actions {
+    gap: 9px;
+    padding-top: 12px;
+  }
+
+  .rvh-root button.rvh-bp-btn-danger {
+    height: 42px;
+    font-size: 13.5px;
+  }
+
+  .rvh-root button.rvh-bp-action-sec {
+    height: 40px;
+    font-size: 13px;
+  }
+
+  .rvh-root button.rvh-bp-overflow-btn {
+    width: 40px;
+    min-width: 40px;
+  }
+
+  /* Add / Edit Sub-Overlay */
+  .rvh-bp-editor-dialog {
+    width: min(820px, 100%);
+    padding: 22px 24px 18px;
+    gap: 14px;
+  }
+
+  .rvh-bp-editor-head h3 {
+    font-size: 1.28rem;
+  }
+
+  .rvh-bp-modal input[type="text"].rvh-input,
+  .rvh-bp-modal input[type="number"].rvh-input,
+  .rvh-bp-modal select.rvh-input {
+    height: 38px;
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-modal textarea.rvh-input {
+    font-size: 13.5px;
+  }
+
+  .rvh-bp-catalog-list {
+    max-height: 460px;
+  }
+}
+
 @container rvh-bp (max-width: 960px) {
   .rvh-bp-body {
     grid-template-columns: minmax(0, 1fr) 300px;

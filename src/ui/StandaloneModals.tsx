@@ -244,8 +244,9 @@ export class RpgStandaloneModal extends Modal {
     this.modalEl.addClass("rvh-obsidian-modal");
     if (this.spec.kind === "backpack") {
       this.modalEl.addClass("rvh-obsidian-modal--backpack");
-      this.modalEl.style.setProperty("width", "min(1180px, 94vw)", "important");
-      this.modalEl.style.setProperty("max-width", "94vw", "important");
+      this.modalEl.style.setProperty("width", "min(1740px, 92vw)", "important");
+      this.modalEl.style.setProperty("max-width", "92vw", "important");
+      this.modalEl.style.setProperty("max-height", "90vh", "important");
     }
     this.modalEl
       .querySelectorAll(".modal-close-button, .modal-header-button, .modal-header")

@@ -6,6 +6,7 @@ import {
   computeCarryLoad,
   computeContainerWeight,
   computeCurrencyTotalInPo,
+  convertBackpackWeightUnit,
   countAttunedItems,
   filterAndSortInventoryItems,
   isVideoMediaRef,
@@ -13,6 +14,7 @@ import {
   normalizeItemRarity,
   optimizeCurrencyChange,
   resolveBackpackItems,
+  resolveItemWeightInUnit,
   type InventoryCategoryFilter,
   type InventorySortBy,
 } from "../data/inventory";
@@ -207,6 +209,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
   const [weightConfigOpen, setWeightConfigOpen] = useState<boolean>(false);
   const [moveMenuOpen, setMoveMenuOpen] = useState<boolean>(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState<boolean>(false);
+  const [sortMenuOpen, setSortMenuOpen] = useState<boolean>(false);
   const [addContainerOpen, setAddContainerOpen] = useState<boolean>(false);
 
   // Currency quick transaction state
@@ -217,7 +220,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
   const [newContainerName, setNewContainerName] = useState<string>("");
   const [newContainerKind, setNewContainerKind] =
     useState<InventoryContainer["kind"]>("mount");
-  const [newContainerCap, setNewContainerCap] = useState<string>("240");
+  const [newContainerCap, setNewContainerCap] = useState<string>("120");
 
   // Add / Edit Item modal overlay
   const [editorMode, setEditorMode] = useState<"closed" | "add" | "edit">(
@@ -232,6 +235,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
   const weightRef = useRef<HTMLDivElement | null>(null);
   const moveRef = useRef<HTMLDivElement | null>(null);
   const overflowRef = useRef<HTMLDivElement | null>(null);
+  const sortMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Load character backpack state
   useEffect(() => {
@@ -266,10 +270,13 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       if (overflowMenuOpen && overflowRef.current && !overflowRef.current.contains(target)) {
         setOverflowMenuOpen(false);
       }
+      if (sortMenuOpen && sortMenuRef.current && !sortMenuRef.current.contains(target)) {
+        setSortMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [currencyOpen, weightConfigOpen, moveMenuOpen, overflowMenuOpen]);
+  }, [currencyOpen, weightConfigOpen, moveMenuOpen, overflowMenuOpen, sortMenuOpen]);
 
   // Escape closes overlays before modal
   useEffect(() => {
@@ -278,12 +285,20 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       if (editorMode !== "closed") {
         evt.stopPropagation();
         setEditorMode("closed");
-      } else if (currencyOpen || weightConfigOpen || moveMenuOpen || overflowMenuOpen || addContainerOpen) {
+      } else if (
+        currencyOpen ||
+        weightConfigOpen ||
+        moveMenuOpen ||
+        overflowMenuOpen ||
+        sortMenuOpen ||
+        addContainerOpen
+      ) {
         evt.stopPropagation();
         setCurrencyOpen(false);
         setWeightConfigOpen(false);
         setMoveMenuOpen(false);
         setOverflowMenuOpen(false);
+        setSortMenuOpen(false);
         setAddContainerOpen(false);
       } else if (mobileInspectorOpen) {
         evt.stopPropagation();
@@ -298,18 +313,47 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
     weightConfigOpen,
     moveMenuOpen,
     overflowMenuOpen,
+    sortMenuOpen,
     addContainerOpen,
     mobileInspectorOpen,
   ]);
+
+  const saveTimerRef = useRef<number | null>(null);
+  const pendingStateRef = useRef<CharacterBackpackState | null>(null);
+
+  // Flush any pending debounced backpack write immediately on unmount/close
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const pending = pendingStateRef.current;
+      if (pending) {
+        pendingStateRef.current = null;
+        void saveCharacterBackpack(app, pc, pending);
+      }
+    };
+  }, [app, pc]);
 
   const persistState = useCallback(
     (updater: (prev: CharacterBackpackState) => CharacterBackpackState) => {
       setState((prev) => {
         if (!prev) return prev;
         const next = updater(prev);
-        void saveCharacterBackpack(app, pc, next).then((savedPath) => {
-          setNotePath(savedPath);
-        });
+        pendingStateRef.current = next;
+        if (saveTimerRef.current !== null) {
+          window.clearTimeout(saveTimerRef.current);
+        }
+        saveTimerRef.current = window.setTimeout(() => {
+          saveTimerRef.current = null;
+          const toSave = pendingStateRef.current;
+          pendingStateRef.current = null;
+          if (!toSave) return;
+          void saveCharacterBackpack(app, pc, toSave).then((savedPath) => {
+            setNotePath(savedPath);
+          });
+        }, 280);
         return next;
       });
     },
@@ -384,7 +428,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
 
   const carryLoad = useMemo(() => {
     if (!state) {
-      return { carriedWeight: 0, capacity: 120, percent: 0, status: "normal" as const };
+      return { carriedWeight: 0, capacity: 60, percent: 0, status: "normal" as const };
     }
     return computeCarryLoad(resolvedItems, state.containers, state.carryCapacity);
   }, [state, resolvedItems]);
@@ -738,6 +782,12 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
         ? "backpack"
         : activeContainer?.id ?? "backpack";
       const newId = `${slugify(rec.title)}-${Date.now().toString(36)}`;
+      const targetUnit = state?.weightUnit ?? settings.weightUnit;
+      const convertedWeight = resolveItemWeightInUnit(
+        rec.weight,
+        rec.weightUnit,
+        targetUnit
+      );
       const entry: BackpackItemEntry = {
         id: newId,
         ref: rec.path,
@@ -745,7 +795,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
         category: normalizeItemCategory(rec.category),
         rarity: normalizeItemRarity(rec.rarity),
         quantity: 1,
-        weight: rec.weight ?? 0,
+        weight: convertedWeight,
         value: rec.value,
         stat: rec.stat,
         slot: rec.slot,
@@ -767,7 +817,14 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       setEditorMode("closed");
       new Notice(t("backpack.editor.addedNotice", { name: rec.title }));
     },
-    [showingEquippedInCenter, activeContainer?.id, persistState, t]
+    [
+      showingEquippedInCenter,
+      activeContainer?.id,
+      state?.weightUnit,
+      settings.weightUnit,
+      persistState,
+      t,
+    ]
   );
 
   const openAddOverlay = useCallback(() => {
@@ -839,6 +896,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
             settings,
             campaign,
             holderName: draft.scope === "campaign" ? pc.title : undefined,
+            weightUnit: state?.weightUnit ?? settings.weightUnit,
             item: {
               name,
               category: draft.category,
@@ -961,7 +1019,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
       }
       role="dialog"
       aria-modal="true"
-      aria-label={t("backpack.title", { name: pc.title })}
+      aria-labelledby="rvh-bp-modal-title"
     >
       {/* ================= SINGLE-ROW CLEAN HEADER ================= */}
       <header className="rvh-bp-header">
@@ -970,7 +1028,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
             <IconBackpack size={20} />
           </span>
           <div className="rvh-bp-brand-text">
-            <h2 className="rvh-bp-title">
+            <h2 id="rvh-bp-modal-title" className="rvh-bp-title">
               {t("backpack.title", { name: pc.title })}
             </h2>
             {pcSubtitle && <span className="rvh-bp-subtitle">{pcSubtitle}</span>}
@@ -1008,7 +1066,7 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                 <label className="rvh-bp-popover-field">
                   <span>{t("backpack.weightUnit")}</span>
                   <div className="rvh-segmented">
-                    {(["lb", "kg"] as WeightUnit[]).map((u) => (
+                    {(["kg", "lb"] as WeightUnit[]).map((u) => (
                       <button
                         key={u}
                         type="button"
@@ -1018,10 +1076,9 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                             : "rvh-seg-btn"
                         }
                         onClick={() =>
-                          persistState((prev) => ({
-                            ...prev,
-                            weightUnit: u,
-                          }))
+                          persistState((prev) =>
+                            convertBackpackWeightUnit(prev, u)
+                          )
                         }
                       >
                         {u}
@@ -1542,20 +1599,48 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                 )}
               </div>
 
-              <label className="rvh-bp-sort-wrap">
-                <IconSort size={12} />
-                <select
-                  className="rvh-bp-sort-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as InventorySortBy)}
+              <div className="rvh-bp-sort-wrap" ref={sortMenuRef}>
+                <button
+                  type="button"
+                  className={
+                    sortMenuOpen
+                      ? "rvh-bp-sort-trigger rvh-bp-sort-trigger--open"
+                      : "rvh-bp-sort-trigger"
+                  }
+                  aria-expanded={sortMenuOpen}
+                  onClick={() => setSortMenuOpen((prev) => !prev)}
                 >
-                  <option value="type">{t("backpack.sort.type")}</option>
-                  <option value="name">{t("backpack.sort.name")}</option>
-                  <option value="weight">{t("backpack.sort.weight")}</option>
-                  <option value="rarity">{t("backpack.sort.rarity")}</option>
-                  <option value="value">{t("backpack.sort.value")}</option>
-                </select>
-              </label>
+                  <IconSort size={12} />
+                  <span>{t(`backpack.sort.${sortBy}`)}</span>
+                  <IconChevronDown size={12} />
+                </button>
+                {sortMenuOpen && (
+                  <div className="rvh-bp-sort-menu" role="menu">
+                    {(
+                      ["type", "name", "weight", "rarity", "value"] as InventorySortBy[]
+                    ).map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={sortBy === opt}
+                        className={
+                          sortBy === opt
+                            ? "rvh-bp-sort-option rvh-bp-sort-option--active"
+                            : "rvh-bp-sort-option"
+                        }
+                        onClick={() => {
+                          setSortBy(opt);
+                          setSortMenuOpen(false);
+                        }}
+                      >
+                        <span>{t(`backpack.sort.${opt}`)}</span>
+                        {sortBy === opt && <span className="rvh-bp-sort-check">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Row 3: Category Filter Pills */}
@@ -2262,7 +2347,12 @@ export const BackpackModal: React.FC<BackpackModalProps> = ({
                                 <>
                                   <span>·</span>
                                   <span>
-                                    {rec.weight} {state.weightUnit}
+                                    {resolveItemWeightInUnit(
+                                      rec.weight,
+                                      rec.weightUnit,
+                                      state.weightUnit
+                                    )}{" "}
+                                    {state.weightUnit}
                                   </span>
                                 </>
                               )}
